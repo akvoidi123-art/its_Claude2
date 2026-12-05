@@ -15,9 +15,18 @@ jobs:
       - name: dump
         run: |
           MC=~/.gradle/caches/fabric-loom/26.1.2/minecraft-client.jar
-          FR=$(find ~/.gradle -name 'fabric-rendering-v1-*.jar' | grep -v sources | head -1)
-          echo "###A"; javap -p -cp $FR net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents 'net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext' net.fabricmc.fabric.api.client.rendering.v1.level.AbstractLevelRenderContext 2>&1 | grep -v "^Picked"
-          echo "###B"; javap -p -cp $MC 'net.minecraft.world.entity.Display$TextDisplay' 2>&1 | grep -v "^Picked"
-          echo "###C"; javap -p -cp $MC net.minecraft.client.gui.Font 2>&1 | grep -E "public|submit|draw|width" | head -50
-          echo "###D"; javap -p -cp $MC net.minecraft.client.multiplayer.ClientLevel 2>&1 | grep -E "addEntity|addFreshEntity|removeEntity|putNonPlayerEntity" 
-          echo "###E"; javap -p -cp $MC net.minecraft.client.renderer.SubmitNodeCollector 2>&1 | grep -iE "submit|text" | head -30
+          CMD=$(find ~/.gradle -name 'fabric-command-api-v2-*.jar' | grep -v sources | head -1)
+          j() { javap -p -cp "$MC" "$@" 2>&1 | grep -v "^Picked"; }
+          echo "###A"; j net.minecraft.client.Camera | grep -E "public"
+          echo "###B"; j net.minecraft.network.chat.Style | grep -E "withFont|FontDescription"
+          echo "###C"; j 'net.minecraft.network.chat.FontDescription$Resource' | grep -E "public"; j 'net.minecraft.client.gui.Font$DisplayMode' | grep -E "static final"
+          echo "###D"; j net.minecraft.client.gui.screens.Screen | grep -E "public|protected" | grep -E "init|extract|render|addRenderableWidget|onClose|Screen\(|setScreen|removed|title"
+          echo "###E"; j net.minecraft.client.gui.components.Button | grep -E "builder|public.*Button\(" ; j 'net.minecraft.client.gui.components.Button$Builder' | grep public
+          echo "###F"; j net.minecraft.client.gui.components.CycleButton | grep -E "builder|static"; j 'net.minecraft.client.gui.components.CycleButton$Builder' | grep public
+          echo "###G"; j net.minecraft.client.gui.components.AbstractSliderButton | grep -E "protected|public|abstract"
+          echo "###H"; j net.minecraft.client.Minecraft | grep -E "public.*(font|player|level|screen|gameRenderer|getMainCamera|setScreen|getInstance|execute|gameDirectory|getDeltaTracker|getTimer)"
+          echo "###I"; unzip -l $CMD | grep -oE "net/fabricmc/fabric/api/client/command/v2/[A-Za-z]+\.class"
+          echo "###J"; j net.minecraft.client.renderer.MultiBufferSource | head -20; j 'net.minecraft.client.renderer.MultiBufferSource$BufferSource' | grep -E "endBatch|public"
+          echo "###K"; j net.minecraft.client.renderer.LightCoordsUtil 2>&1 | head -12; j net.minecraft.client.renderer.LightTexture 2>&1 | grep -E "FULL_BRIGHT|pack"
+          echo "###L"; j net.minecraft.client.gui.components.AbstractWidget | grep -E "setTooltip|public.*Component getMessage|setMessage|active"
+          echo "###M"; unzip -l $(find ~/.gradle -name 'fabric-key-mapping-api-v1-*.jar'|grep -v sources|head -1) | grep -oE "api/[a-z/0-9]+/[A-Za-z]+\.class"
