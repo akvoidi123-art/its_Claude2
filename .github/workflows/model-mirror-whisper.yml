@@ -1,0 +1,16 @@
+name: model-mirror-whisper
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for m in base-q5_1 small-q5_1; do
+            curl -sfL --retry 5 -o ggml-$m.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin
+          done
+          ls -l ggml-*.bin
+          gh release create whisper-models ggml-base-q5_1.bin ggml-small-q5_1.bin --repo ${{ github.repository }} --title "Whisper models (mirror)" --notes "ggml models from ggerganov/whisper.cpp (MIT)" || gh release upload whisper-models ggml-*.bin --clobber --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
