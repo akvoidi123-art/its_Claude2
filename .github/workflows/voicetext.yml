@@ -59,21 +59,6 @@ jobs:
           path: |
             voicetext/build/libs/*.jar
             !voicetext/build/libs/*-sources.jar
-      - name: Publish jar to branch builds
-        if: success()
-        working-directory: ${{ github.workspace }}
-        run: |
-          mkdir -p /tmp/out && cp voicetext/build/libs/voicetext-*.jar /tmp/out/ && rm -f /tmp/out/*-sources.jar
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          git fetch origin builds || true
-          git checkout --orphan tmp-builds
-          git rm -rf . -q
-          git checkout origin/builds -- . 2>/dev/null || true
-          mkdir -p voicetext && rm -f voicetext/*.jar && cp /tmp/out/*.jar voicetext/
-          git add voicetext
-          git commit -m "voicetext build ${{ github.sha }}" || true
-          git push origin HEAD:builds --force
       - name: Publish jar as release asset
         if: success()
         working-directory: ${{ github.workspace }}
