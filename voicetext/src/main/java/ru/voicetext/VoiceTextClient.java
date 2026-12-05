@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
 
 public final class VoiceTextClient implements ClientModInitializer {
 
-    private static KeyMapping settingsKey;
+    private static KeyMapping settingsKey, askKey;
     private static volatile boolean openSettings;
 
     @Override
@@ -26,7 +26,12 @@ public final class VoiceTextClient implements ClientModInitializer {
         settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.voicetext.settings", InputConstants.Type.KEYSYM, InputConstants.KEY_RBRACKET, category));
 
+        askKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.voicetext.ask", InputConstants.Type.KEYSYM, InputConstants.KEY_BACKSLASH, category));
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (askKey.consumeClick()) AiAssistant.toggle();
+            AiAssistant.tick();
             while (settingsKey.consumeClick()) openSettings = true;
             if (openSettings && mc.screen == null) {
                 openSettings = false;
@@ -39,6 +44,22 @@ public final class VoiceTextClient implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
                 dispatcher.register(ClientCommands.literal("voicetext")
                         .executes(ctx -> { openSettings = true; return 1; })
+                        .then(ClientCommands.literal("ask")
+                                .then(ClientCommands.argument("question", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            AiAssistant.ask(StringArgumentType.getString(ctx, "question"));
+                                            return 1;
+                                        })))
+                        .then(ClientCommands.literal("aikey")
+                                .then(ClientCommands.argument("key", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            Config.get().aiKey = StringArgumentType.getString(ctx, "key").trim();
+                                            Config.save();
+                                            var mc = Minecraft.getInstance();
+                                            if (mc.player != null) mc.player.sendSystemMessage(
+                                                    net.minecraft.network.chat.Component.literal("[Voice Text] Ключ ИИ сохранён."));
+                                            return 1;
+                                        })))
                         .then(ClientCommands.literal("status").executes(ctx -> {
                             var mc = Minecraft.getInstance();
                             if (mc.player != null) mc.player.sendSystemMessage(

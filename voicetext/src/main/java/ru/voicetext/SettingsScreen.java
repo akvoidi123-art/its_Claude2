@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -44,6 +45,20 @@ public final class SettingsScreen extends Screen {
 
     private static int page = 0;
 
+    /** a labelled text field; returns the next free y */
+    private int field(int x, int y, int fullWidth, String label, String value, int maxLen, Consumer<String> set) {
+        int lw = 52;
+        Button lab = Button.builder(Component.literal(label), b -> { }).bounds(x, y, lw, 20).build();
+        lab.active = false;
+        addRenderableWidget(lab);
+        EditBox box = new EditBox(Minecraft.getInstance().font, x + lw + 2, y, fullWidth - lw - 2, 20, Component.literal(label));
+        box.setMaxLength(maxLen);
+        box.setValue(value == null ? "" : value);
+        box.setResponder(set);
+        addRenderableWidget(box);
+        return y + 24;
+    }
+
     @Override
     protected void init() {
         Config c = Config.get();
@@ -53,10 +68,13 @@ public final class SettingsScreen extends Screen {
         int step = 24;
         int y0 = Math.max(8, this.height / 2 - 78);
 
-        addRenderableWidget(Button.builder(Component.literal(page == 0 ? "[ Вид ]" : "Вид"), b -> { page = 0; rebuildWidgets(); })
-                .bounds(x1, y0 - 28, w, 20).build());
-        addRenderableWidget(Button.builder(Component.literal(page == 1 ? "[ Речь ]" : "Речь"), b -> { page = 1; rebuildWidgets(); })
-                .bounds(x2, y0 - 28, w, 20).build());
+        int tw = (2 * w + gap - 8) / 3;
+        String[] tabs = {"Вид", "Речь", "ИИ"};
+        for (int i = 0; i < 3; i++) {
+            final int pi = i;
+            addRenderableWidget(Button.builder(Component.literal(page == i ? "[ " + tabs[i] + " ]" : tabs[i]),
+                    b -> { page = pi; rebuildWidgets(); }).bounds(x1 + i * (tw + 4), y0 - 28, tw, 20).build());
+        }
 
         int ya = y0, yb = y0;
         if (page == 0) {
@@ -89,6 +107,24 @@ public final class SettingsScreen extends Screen {
                     v -> v ? "да" : "нет", v -> c.shadow = v)); yb += step;
             addRenderableWidget(cycle(x1, ya, w, "Сквозь стены", c.seeThrough, new Boolean[]{false, true},
                     v -> v ? "да" : "нет", v -> c.seeThrough = v)); ya += step;
+        } else if (page == 2) {
+            int full = 2 * w + gap;
+            addRenderableWidget(cycle(x1, ya, w, "ИИ-режим", c.aiEnabled, new Boolean[]{true, false},
+                    v -> v ? "вкл" : "выкл", v -> c.aiEnabled = v));
+            addRenderableWidget(cycle(x2, ya, w, "Цвет ответа", c.aiColor, Config.ColorChoice.values(), v -> switch (v) {
+                case WHITE -> "белый";
+                case YELLOW -> "жёлтый";
+                case CYAN -> "голубой";
+                case LIME -> "салатовый";
+                case PINK -> "розовый";
+            }, v -> c.aiColor = v)); ya += step;
+            ya = field(x1, ya, full, "Ключ", c.aiKey, 300, v -> c.aiKey = v.trim());
+            ya = field(x1, ya, full, "Модель", c.aiModel, 120, v -> c.aiModel = v.trim());
+            ya = field(x1, ya, full, "Адрес", c.aiEndpoint, 300, v -> c.aiEndpoint = v.trim());
+            yb = ya;
+            addRenderableWidget(Button.builder(Component.literal("Спросить ИИ голосом"), b -> { Config.save(); onClose(); AiAssistant.begin(); })
+                    .bounds(x1, ya + 2, full, 20).build());
+            ya += step + 2; yb = ya;
         } else {
             addRenderableWidget(cycle(x1, ya, w, "Распознавание", c.recognize, new Boolean[]{true, false},
                     v -> v ? "вкл" : "выкл", v -> { c.recognize = v; if (v) Recognition.ensureModel(); })); ya += step;

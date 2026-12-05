@@ -35,7 +35,12 @@ final class Subtitle {
     final long bornMs;
     final Config.EffectChoice effect;
     private final List<Letter> letters = new ArrayList<>();
-    private final long lifeMs, fadeMs;
+    private long lifeMs;
+    private final long fadeMs;
+    private int rgbOverride = -1;
+
+    /** marks this phrase as an AI answer: own colour and its own time on screen */
+    Subtitle ai(int rgb, long lifeMs) { this.rgbOverride = rgb; this.lifeMs = lifeMs; return this; }
 
     Subtitle(String text, Vec3 anchor, Config cfg, FontChoiceResolver resolver) {
         Random rnd = new Random();
@@ -125,7 +130,7 @@ final class Subtitle {
                 .scale(s, -s, s);
 
         Font.DisplayMode mode = cfg.seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
-        int rgb = cfg.color.rgb;
+        int rgb = rgbOverride >= 0 ? rgbOverride : cfg.color.rgb;
 
         for (Letter l : letters) {
             float alpha = appear;

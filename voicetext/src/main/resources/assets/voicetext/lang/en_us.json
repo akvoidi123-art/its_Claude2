@@ -1,4 +1,5 @@
 {
   "key.voicetext.settings": "Настройки субтитров",
-  "key.category.voicetext.main": "Voice Text"
+  "key.category.voicetext.main": "Voice Text",
+  "key.voicetext.ask": "Спросить ИИ"
 }

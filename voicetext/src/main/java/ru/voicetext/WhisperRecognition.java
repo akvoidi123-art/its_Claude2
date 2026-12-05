@@ -280,11 +280,12 @@ final class WhisperRecognition {
         });
     }
 
-    private static void recognise(long h, String name, short[] pcm) {
+    /** normalises the phrase and runs Whisper; returns the cleaned text or an empty string */
+    private static String transcribePcm(long h, short[] pcm) {
         Config cfg = Config.get();
         int peak = 0;
         for (short v : pcm) peak = Math.max(peak, Math.abs((int) v));
-        if (peak < 250) return;                                   // silence
+        if (peak < 250) return "";                                // silence
         double target = Math.max(0.35, Math.min(0.95, 0.35 * cfg.voiceBoost));
         double gain = Math.min(14.0, target * 32767.0 / peak);
         int pad = RATE / 4;
@@ -297,14 +298,37 @@ final class WhisperRecognition {
         long t0 = System.currentTimeMillis();
         byte[] out = WhisperJni.transcribe(h, f, f.length, cfg.whisperLang, threads);
         lastMs = System.currentTimeMillis() - t0;
-        if (out == null) return;
-        String text = clean(new String(out, StandardCharsets.UTF_8));
+        if (out == null) return "";
+        return clean(new String(out, StandardCharsets.UTF_8));
+    }
+
+    private static void recognise(long h, String name, short[] pcm) {
+        Config cfg = Config.get();
+        String text = transcribePcm(h, pcm);
         if (text.isEmpty()) return;
         PHRASES.incrementAndGet();
         lastHeard = text;
         String line = (cfg.showNames && name != null && !name.isEmpty()) ? name + ": " + text : text;
         Minecraft.getInstance().execute(() -> SubtitleManager.say(line));
     }
+
+    /** for the AI assistant: recognise one phrase (16 kHz) in the background and hand the text to the callback */
+    static void transcribeAsync(short[] pcm16k, java.util.function.Consumer<String> done) {
+        ensureModel();
+        WORKER.execute(() -> {
+            long h = ctx;
+            String text = "";
+            try {
+                if (h != 0) text = transcribePcm(h, pcm16k);
+                else lastError = "модель Whisper ещё не готова";
+            } catch (Throwable t) {
+                lastError = String.valueOf(t);
+            }
+            done.accept(text);
+        });
+    }
+
+    static boolean ready() { return ctx != 0; }
 
     private static final String[] JUNK = {"субтитры", "продолжение следует", "спасибо за просмотр", "подписывайтесь",
             "редактор субтитров", "корректор", "thanks for watching", "[музыка]", "[music]"};

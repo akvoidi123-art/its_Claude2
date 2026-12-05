@@ -48,6 +48,7 @@ public final class VoiceTextPlugin implements VoicechatPlugin {
     }
 
     private void onOwnVoice(ClientSoundEvent e) {
+        AiAssistant.frame(e.getRawAudio());
         Config cfg = Config.get();
         if (!cfg.enabled || !cfg.recognize || !cfg.showSelf) return;
         Minecraft mc = Minecraft.getInstance();

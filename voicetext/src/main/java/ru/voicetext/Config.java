@@ -26,6 +26,12 @@ public final class Config {
     public boolean enabled = true;
     /** recognise speech of other players (needs Simple Voice Chat) */
     public boolean recognize = true;
+    /** AI assistant: ask a question by voice, the answer floats in the world */
+    public boolean aiEnabled = true;
+    public String aiEndpoint = "https://openrouter.ai/api/v1/chat/completions";
+    public String aiModel = "meta-llama/llama-3.3-70b-instruct:free";
+    public String aiKey = "";
+    public ColorChoice aiColor = ColorChoice.LIME;
     public EngineChoice engine = EngineChoice.WHISPER;
     public WhisperModelChoice whisperModel = WhisperModelChoice.SMALL;
     /** language code for Whisper ("ru", "en", ... or "auto") */
@@ -86,6 +92,10 @@ public final class Config {
         if (engine == null) engine = EngineChoice.WHISPER;
         if (whisperModel == null) whisperModel = WhisperModelChoice.SMALL;
         if (whisperLang == null || whisperLang.isBlank()) whisperLang = "ru";
+        if (aiEndpoint == null || aiEndpoint.isBlank()) aiEndpoint = "https://openrouter.ai/api/v1/chat/completions";
+        if (aiModel == null) aiModel = "";
+        if (aiKey == null) aiKey = "";
+        if (aiColor == null) aiColor = ColorChoice.LIME;
         if (font == null) font = FontChoice.NUNITO;
         if (effect == null) effect = EffectChoice.RANDOM;
         if (color == null) color = ColorChoice.WHITE;

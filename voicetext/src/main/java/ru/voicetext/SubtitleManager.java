@@ -27,7 +27,12 @@ public final class SubtitleManager {
     }
 
     /** Shows a phrase in front of the player. Safe to call from the client thread only. */
-    public static void say(String text) {
+    public static void say(String text) { say(text, false); }
+
+    /** an answer of the AI assistant: other colour, stays longer */
+    public static void sayAi(String text) { say(text, true); }
+
+    private static void say(String text, boolean ai) {
         Config cfg = Config.get();
         Minecraft mc = Minecraft.getInstance();
         if (!cfg.enabled || text == null || text.isBlank() || mc.level == null) return;
@@ -51,7 +56,9 @@ public final class SubtitleManager {
             for (Subtitle s : ACTIVE) score = Math.min(score, s.anchor.distanceToSqr(c));
             if (score > bestScore) { bestScore = score; best = c; }
         }
-        ACTIVE.add(new Subtitle(text, best, cfg, SubtitleManager::fontId));
+        Subtitle sub = new Subtitle(text, best, cfg, SubtitleManager::fontId);
+        if (ai) sub.ai(cfg.aiColor.rgb, (long) Math.max(9000, text.length() * 95L));
+        ACTIVE.add(sub);
         while (ACTIVE.size() > cfg.maxActive) ACTIVE.remove(0);
     }
 
