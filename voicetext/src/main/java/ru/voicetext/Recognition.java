@@ -60,6 +60,7 @@ public final class Recognition {
         Engine.Rec rec;
         long lastFrame;
         String name;
+        double gain = 1.0;
     }
 
     private Recognition() { }
@@ -228,18 +229,30 @@ public final class Recognition {
 
     // ---------------------------------------------------------------- audio
 
-    /** called from the voice chat thread for every frame of someone's voice */
-    public static void feed(UUID speaker, String name, short[] pcm48k) {
+    static final AtomicInteger FRAMES_OTHERS = new AtomicInteger();
+    static volatile int lastOtherPeak;
+
+    /** called from the voice chat thread for every frame of someone's voice (48 kHz, mono, 16 bit) */
+    public static void feed(UUID speaker, String name, short[] pcm48k, boolean own) {
         FRAMES_IN.incrementAndGet();
-        if (!Config.get().recognize || pcm48k == null || pcm48k.length < 3) return;
+        if (!own) {
+            FRAMES_OTHERS.incrementAndGet();
+            int peak = 0;
+            if (pcm48k != null) for (short v : pcm48k) peak = Math.max(peak, Math.abs((int) v));
+            lastOtherPeak = peak;
+        }
+        if (!Config.get().recognize || pcm48k == null || pcm48k.length < 6) return;
         if (model == null) { ensureModel(); return; }
         if (PENDING.get() > MAX_QUEUE) return;
 
         int n = pcm48k.length / 3;
         short[] pcm16k = new short[n];
-        for (int i = 0; i < n; i++) {                       // 48 kHz -> 16 kHz: average of three samples
-            int s = pcm48k[i * 3] + pcm48k[i * 3 + 1] + pcm48k[i * 3 + 2];
-            pcm16k[i] = (short) (s / 3);
+        int len = pcm48k.length;
+        for (int i = 0; i < n; i++) {                       // 48 kHz -> 16 kHz with a small low-pass filter
+            int c = i * 3;
+            int sum = at(pcm48k, c - 1, len) + 2 * at(pcm48k, c, len) + 3 * at(pcm48k, c + 1, len)
+                    + 3 * at(pcm48k, c + 2, len) + 2 * at(pcm48k, c + 3, len) + at(pcm48k, c + 4, len);
+            pcm16k[i] = (short) (sum / 12);
         }
         long now = System.currentTimeMillis();
         PENDING.incrementAndGet();
@@ -254,6 +267,40 @@ public final class Recognition {
                 PENDING.decrementAndGet();
             }
         });
+    }
+
+    private static int at(short[] a, int i, int len) { return a[i < 0 ? 0 : (i >= len ? len - 1 : i)]; }
+
+    /** Simple Voice Chat sends an empty frame when someone stops talking: finish the phrase right away */
+    public static void endSpeech(UUID speaker) {
+        if (model == null) return;
+        WORKER.execute(() -> {
+            try {
+                Speaker sp = SPEAKERS.remove(speaker);
+                if (sp != null) {
+                    emit(sp, sp.rec.finalResult());
+                    sp.rec.close();
+                }
+            } catch (Throwable t) {
+                lastError = String.valueOf(t);
+            }
+        });
+    }
+
+    /** automatic volume: quiet voices are lifted to a steady level (only for recognition, the game sound is untouched) */
+    private static void boost(Speaker sp, short[] pcm) {
+        double sum = 0;
+        for (short v : pcm) sum += (double) v * v;
+        double rms = Math.sqrt(sum / Math.max(1, pcm.length));
+        double boost = Config.get().voiceBoost;
+        double target = Math.min(9000.0, 1800.0 * boost);
+        double want = rms < 60 ? 1.0 : Math.max(1.0, Math.min(14.0, target / rms));   // silence/noise is not lifted
+        sp.gain += (want - sp.gain) * (want > sp.gain ? 0.5 : 0.15);                  // quick up, slow down
+        float g = (float) sp.gain;
+        for (int i = 0; i < pcm.length; i++) {
+            float v = pcm[i] * g;
+            pcm[i] = (short) (v > 32000 ? 32000 : (v < -32000 ? -32000 : v));
+        }
     }
 
     private static void process(UUID id, String name, short[] pcm, long now) {
@@ -273,6 +320,7 @@ public final class Recognition {
         }
         sp.name = name;
         sp.lastFrame = now;
+        boost(sp, pcm);
         if (sp.rec.accept(pcm, pcm.length)) emit(sp, sp.rec.result());
     }
 
@@ -305,7 +353,7 @@ public final class Recognition {
     /** a sentence that ended in silence is only finished when the next frame (or the idle check) comes, so poke it */
     public static String status() {
         return "модель: " + (model != null ? "загружена" : loading ? "загружается" : failed ? "ошибка" : "не запускалась")
-                + "; кадров голоса получено: " + FRAMES_IN.get() + ", обработано: " + FRAMES_DONE.get()
+                + "; кадров голоса получено: " + FRAMES_IN.get() + " (от других игроков: " + FRAMES_OTHERS.get() + ", громкость последнего кадра " + lastOtherPeak + " из 32767)" + ", обработано: " + FRAMES_DONE.get()
                 + "; фраз распознано: " + PHRASES.get() + "; последняя ошибка: " + lastError + "; последний текст: " + lastHeard;
     }
 

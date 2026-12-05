@@ -3,14 +3,29 @@
   "id": "voicetext",
   "version": "${version}",
   "name": "Voice Text",
-  "description": "Floating subtitles for voice chat.",
-  "authors": [],
+  "description": "Субтитры для голосового чата: речь игроков превращается в буквы, которые парят в мире и красиво исчезают. Работает с Simple Voice Chat, распознавание офлайн.\nCreated by Akvoidi & Claude",
+  "authors": [
+    "Akvoidi",
+    "Claude"
+  ],
   "license": "CC0-1.0",
   "environment": "client",
   "entrypoints": {
-    "client": ["ru.voicetext.VoiceTextClient"],
-    "voicechat": ["ru.voicetext.VoiceTextPlugin"]
+    "client": [
+      "ru.voicetext.VoiceTextClient"
+    ],
+    "voicechat": [
+      "ru.voicetext.VoiceTextPlugin"
+    ]
   },
-  "suggests": { "voicechat": "*" },
-  "depends": { "fabricloader": ">=0.18.0", "minecraft": ">=26.1", "java": ">=25", "fabric-api": "*" }
+  "suggests": {
+    "voicechat": "*"
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": ">=26.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "icon": "assets/voicetext/icon.png"
 }

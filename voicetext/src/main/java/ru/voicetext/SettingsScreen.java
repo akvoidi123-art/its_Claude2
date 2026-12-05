@@ -83,6 +83,7 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(cycle(x2, yb, w, "Мои слова", c.showSelf, new Boolean[]{false, true},
                 v -> v ? "показывать" : "нет", v -> c.showSelf = v)); yb += step;
         addRenderableWidget(new Slider(x2, yb, w, "Радиус", " бл", 5f, 100f, c.hearRadius, v -> c.hearRadius = v)); yb += step;
+        addRenderableWidget(new Slider(x2, yb, w, "Усиление голоса", "x", 1f, 5f, c.voiceBoost, v -> c.voiceBoost = v)); yb += step;
         addRenderableWidget(new Slider(x2, yb, w, "Эффект", " с", 0.5f, 4f, c.fade, v -> c.fade = v)); yb += step;
         addRenderableWidget(cycle(x2, yb, w, "Тень", c.shadow, new Boolean[]{true, false},
                 v -> v ? "да" : "нет", v -> c.shadow = v)); yb += step;

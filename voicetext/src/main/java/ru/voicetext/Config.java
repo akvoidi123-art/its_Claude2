@@ -21,6 +21,8 @@ public final class Config {
     /** recognise speech of other players (needs Simple Voice Chat) */
     public boolean recognize = true;
     public boolean showNames = true;
+    /** how strongly quiet voices are lifted before recognition (1 = normal, more = louder) */
+    public float voiceBoost = 2.0f;
     /** also show what you say yourself */
     public boolean showSelf = false;
     /** only players closer than this (blocks) are recognised */
@@ -79,5 +81,6 @@ public final class Config {
         fade = Math.max(0.5f, Math.min(5.0f, fade));
         maxActive = Math.max(1, Math.min(20, maxActive));
         hearRadius = Math.max(5f, Math.min(128f, hearRadius));
+        voiceBoost = Math.max(1f, Math.min(5f, voiceBoost));
     }
 }

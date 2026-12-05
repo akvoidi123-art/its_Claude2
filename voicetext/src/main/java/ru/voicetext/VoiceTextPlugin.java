@@ -25,6 +25,12 @@ public final class VoiceTextPlugin implements VoicechatPlugin {
         Config cfg = Config.get();
         if (!cfg.enabled || !cfg.recognize) return;
         UUID id = e.getId();
+        if (e instanceof ClientReceiveSoundEvent.EntitySound es && es.getEntityId() != null) id = es.getEntityId();
+        short[] audio = e.getRawAudio();
+        if (audio == null || audio.length == 0) {          // end of the transmission
+            Recognition.endSpeech(id);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         String name = null;
         var level = mc.level;
@@ -35,7 +41,7 @@ public final class VoiceTextPlugin implements VoicechatPlugin {
                 name = p.getName().getString();
             }
         }
-        Recognition.feed(id, name, e.getRawAudio());
+        Recognition.feed(id, name, audio, false);
     }
 
     private void onOwnVoice(ClientSoundEvent e) {
@@ -43,6 +49,6 @@ public final class VoiceTextPlugin implements VoicechatPlugin {
         if (!cfg.enabled || !cfg.recognize || !cfg.showSelf) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        Recognition.feed(mc.player.getUUID(), mc.player.getName().getString(), e.getRawAudio());
+        Recognition.feed(mc.player.getUUID(), mc.player.getName().getString(), e.getRawAudio(), true);
     }
 }
