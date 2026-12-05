@@ -92,9 +92,7 @@ public final class Recognition {
                     download(d);
                 }
                 if (phone) {
-                    Path n = d.resolve("native");
-                    model = new Engine.Jni(n.resolve("libvosk.so").toAbsolutePath().toString(),
-                            n.resolve("libvoskjni.so").toAbsolutePath().toString(), modelDir.toString());
+                    model = loadOnPhone(modelDir);
                 } else {
                     model = new Engine.Jna(modelDir.toString());
                 }
@@ -118,6 +116,35 @@ public final class Recognition {
     }
 
     // ---------------------------------------------------------------- natives and model
+
+    /**
+     * Android only lets the app load native code from its own private folders (not from /storage/emulated, where the
+     * game folder usually is), so several private places are tried one after another.
+     */
+    private static Engine loadOnPhone(Path modelDir) throws Exception {
+        java.util.List<Path> candidates = new java.util.ArrayList<>();
+        String[] props = {"java.io.tmpdir", "user.home", "java.home"};
+        for (String pr : props) {
+            String v = System.getProperty(pr);
+            if (v == null || v.isEmpty()) continue;
+            Path b = Path.of(v);
+            candidates.add(b.resolve("voicetext-native"));
+            if (pr.equals("java.home") && b.getParent() != null) candidates.add(b.getParent().resolve("voicetext-native"));
+        }
+        StringBuilder errors = new StringBuilder();
+        for (Path c : candidates) {
+            try {
+                extractNatives(c);
+                for (String f : new String[]{"libvosk.so", "libvoskjni.so"}) c.resolve(f).toFile().setExecutable(true, false);
+                return new Engine.Jni(c.resolve("libvosk.so").toAbsolutePath().toString(),
+                        c.resolve("libvoskjni.so").toAbsolutePath().toString(), modelDir.toString());
+            } catch (Throwable t) {
+                String m = String.valueOf(t);
+                errors.append("\n").append(c).append(": ").append(m.length() > 160 ? m.substring(0, 160) : m);
+            }
+        }
+        throw new IllegalStateException("не удалось загрузить библиотеку ни из одной папки:" + errors);
+    }
 
     private static void extractNatives(Path dir) throws Exception {
         Files.createDirectories(dir);
