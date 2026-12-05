@@ -5,6 +5,9 @@ on:
     paths: ['voicetext/**', '.github/workflows/voicetext.yml']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,15 +24,24 @@ jobs:
       - run: chmod +x gradlew
       - name: Build mod
         run: ./gradlew build --no-daemon
-      - name: API dump
-        if: always()
-        run: |
-          J=$(find ~/.gradle -name 'minecraft*merged*.jar' -o -name 'minecraft-clientOnly*.jar' | head -5); echo "$J"
-          find ~/.gradle -iname '*fabric-rendering*' -name '*.jar' | head
-          find ~/.gradle -iname '*fabric-api*' -name '*.jar' | head -3
       - uses: actions/upload-artifact@v4
         with:
           name: voicetext
           path: |
             voicetext/build/libs/*.jar
             !voicetext/build/libs/*-sources.jar
+      - name: Publish jar to branch builds
+        if: success()
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p /tmp/out && cp voicetext/build/libs/voicetext-*.jar /tmp/out/ && rm -f /tmp/out/*-sources.jar
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git fetch origin builds || true
+          git checkout --orphan tmp-builds
+          git rm -rf . -q
+          git checkout origin/builds -- . 2>/dev/null || true
+          mkdir -p voicetext && rm -f voicetext/*.jar && cp /tmp/out/*.jar voicetext/
+          git add voicetext
+          git commit -m "voicetext build ${{ github.sha }}" || true
+          git push origin HEAD:builds --force
