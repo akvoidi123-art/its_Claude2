@@ -1,0 +1,13 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "### pollinations openai"
+          curl -s -m 40 -w "\nHTTP %{http_code}\n" https://text.pollinations.ai/openai -H 'Content-Type: application/json' -d '{"model":"openai","messages":[{"role":"user","content":"Скажи привет одним словом"}],"max_tokens":30}' | head -c 600
+          echo "### pollinations legacy get"
+          curl -s -m 40 -w "\nHTTP %{http_code}\n" "https://text.pollinations.ai/Скажи%20привет%20одним%20словом?model=openai" | head -c 400
+          echo "### hf router no key"
+          curl -s -m 20 -w "\nHTTP %{http_code}\n" https://router.huggingface.co/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"Qwen/Qwen2.5-72B-Instruct","messages":[{"role":"user","content":"hi"}],"max_tokens":10}' | head -c 300
