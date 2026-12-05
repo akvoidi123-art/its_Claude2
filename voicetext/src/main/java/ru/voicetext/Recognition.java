@@ -32,7 +32,11 @@ import java.util.zip.ZipInputStream;
  */
 public final class Recognition {
     private static final String MODEL_NAME = "vosk-model-small-ru-0.22";
-    private static final String MODEL_URL = "https://alphacephei.com/vosk/models/" + MODEL_NAME + ".zip";
+    private static final String[] MODEL_URLS = {
+            "https://alphacephei.com/vosk/models/" + MODEL_NAME + ".zip",
+            "https://github.com/akvoidi123-art/its_Claude2/releases/download/vosk-model/" + MODEL_NAME + ".zip"
+    };
+    private static volatile long failedAt;
     private static final long GAP_MS = 900;          // pause in the voice stream that ends a phrase
     private static final int MAX_QUEUE = 150;        // frames waiting for the worker; more are dropped
     private static final int MAX_SPEAKERS = 4;
@@ -71,7 +75,9 @@ public final class Recognition {
 
     /** starts loading (and, the first time, downloading) the model in the background */
     public static synchronized void ensureModel() {
-        if (model != null || loading || failed) return;
+        if (model != null || loading) return;
+        if (failed && System.currentTimeMillis() - failedAt < 60_000) return;   // try again a minute after a failure
+        failed = false;
         loading = true;
         Thread t = new Thread(() -> {
             try {
@@ -88,9 +94,10 @@ public final class Recognition {
                 chat("Распознавание речи готово.");
             } catch (Throwable e) {
                 failed = true;
+                failedAt = System.currentTimeMillis();
                 System.err.println("[voicetext] recognition setup failed: " + e);
                 e.printStackTrace();
-                chat("Не удалось запустить распознавание речи: " + e);
+                chat("Не удалось запустить распознавание речи: " + e + ". Через минуту попробую снова. Можно положить файл " + MODEL_NAME + ".zip в папку config/voicetext вручную.");
             } finally {
                 loading = false;
             }
@@ -141,14 +148,30 @@ public final class Recognition {
     }
 
     private static void download(Path d) throws Exception {
-        Path zip = d.resolve(MODEL_NAME + ".zip.part");
-        HttpURLConnection c = (HttpURLConnection) URI.create(MODEL_URL).toURL().openConnection();
-        c.setInstanceFollowRedirects(true);
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
-        if (c.getResponseCode() != 200) throw new IllegalStateException("сервер модели ответил " + c.getResponseCode());
-        try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(zip)) {
-            in.transferTo(out);
+        Path zip = d.resolve(MODEL_NAME + ".zip");        // a file the player put here by hand is used as it is
+        Path part = d.resolve(MODEL_NAME + ".zip.part");
+        if (!Files.exists(zip)) {
+            Exception last = null;
+            for (String url : MODEL_URLS) {
+                try {
+                    HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(60000);
+                    c.setRequestProperty("User-Agent", "voicetext-mod");
+                    if (c.getResponseCode() != 200) throw new IllegalStateException("ответ " + c.getResponseCode() + " от " + url);
+                    try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(part)) {
+                        in.transferTo(out);
+                    }
+                    Files.move(part, zip, StandardCopyOption.REPLACE_EXISTING);
+                    last = null;
+                    break;
+                } catch (Exception e) {
+                    last = e;
+                    System.err.println("[voicetext] download from " + url + " failed: " + e);
+                }
+            }
+            if (last != null) throw last;
         }
         try (ZipInputStream zin = new ZipInputStream(Files.newInputStream(zip))) {
             ZipEntry e;

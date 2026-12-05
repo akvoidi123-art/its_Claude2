@@ -1,0 +1,14 @@
+name: model-mirror
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sfL -o vosk-model-small-ru-0.22.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          ls -l vosk-model-small-ru-0.22.zip; unzip -tq vosk-model-small-ru-0.22.zip | tail -1
+          gh release create vosk-model vosk-model-small-ru-0.22.zip --repo ${{ github.repository }} --title "Vosk model (mirror)" --notes "Mirror of vosk-model-small-ru-0.22 (Apache 2.0)" || gh release upload vosk-model vosk-model-small-ru-0.22.zip --clobber --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
