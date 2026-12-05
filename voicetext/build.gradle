@@ -10,6 +10,8 @@ base {
 }
 
 repositories {
+    maven { name = 'Minecraft'; url = 'https://libraries.minecraft.net/' }
+    mavenCentral()
 }
 
 dependencies {
