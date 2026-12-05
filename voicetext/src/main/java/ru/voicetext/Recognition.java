@@ -78,6 +78,7 @@ public final class Recognition {
 
     /** starts loading (and, the first time, downloading) the model in the background */
     public static synchronized void ensureModel() {
+        if (Config.get().engine == Config.EngineChoice.WHISPER) { WhisperRecognition.ensureModel(); return; }
         if (model != null || loading) return;
         if (failed && System.currentTimeMillis() - failedAt < 60_000) return;   // try again a minute after a failure
         failed = false;
@@ -235,6 +236,7 @@ public final class Recognition {
     /** called from the voice chat thread for every frame of someone's voice (48 kHz, mono, 16 bit) */
     public static void feed(UUID speaker, String name, short[] pcm48k, boolean own) {
         FRAMES_IN.incrementAndGet();
+        if (Config.get().engine == Config.EngineChoice.WHISPER) { WhisperRecognition.feed(speaker, name, pcm48k, own); return; }
         if (!own) {
             FRAMES_OTHERS.incrementAndGet();
             int peak = 0;
@@ -269,10 +271,23 @@ public final class Recognition {
         });
     }
 
+    static short[] downsample(short[] pcm48k) {
+        int n = pcm48k.length / 3, len = pcm48k.length;
+        short[] out = new short[n];
+        for (int i = 0; i < n; i++) {
+            int c = i * 3;
+            int sum = at(pcm48k, c - 1, len) + 2 * at(pcm48k, c, len) + 3 * at(pcm48k, c + 1, len)
+                    + 3 * at(pcm48k, c + 2, len) + 2 * at(pcm48k, c + 3, len) + at(pcm48k, c + 4, len);
+            out[i] = (short) (sum / 12);
+        }
+        return out;
+    }
+
     private static int at(short[] a, int i, int len) { return a[i < 0 ? 0 : (i >= len ? len - 1 : i)]; }
 
     /** Simple Voice Chat sends an empty frame when someone stops talking: finish the phrase right away */
     public static void endSpeech(UUID speaker) {
+        if (Config.get().engine == Config.EngineChoice.WHISPER) { WhisperRecognition.endSpeech(speaker); return; }
         if (model == null) return;
         WORKER.execute(() -> {
             try {
@@ -352,12 +367,14 @@ public final class Recognition {
 
     /** a sentence that ended in silence is only finished when the next frame (or the idle check) comes, so poke it */
     public static String status() {
+        if (Config.get().engine == Config.EngineChoice.WHISPER) return WhisperRecognition.status() + " | кадров от других игроков: " + FRAMES_OTHERS.get() + ", громкость последнего " + lastOtherPeak + " из 32767";
         return "модель: " + (model != null ? "загружена" : loading ? "загружается" : failed ? "ошибка" : "не запускалась")
                 + "; кадров голоса получено: " + FRAMES_IN.get() + " (от других игроков: " + FRAMES_OTHERS.get() + ", громкость последнего кадра " + lastOtherPeak + " из 32767)" + ", обработано: " + FRAMES_DONE.get()
                 + "; фраз распознано: " + PHRASES.get() + "; последняя ошибка: " + lastError + "; последний текст: " + lastHeard;
     }
 
     public static void tick() {
+        if (Config.get().engine == Config.EngineChoice.WHISPER) { WhisperRecognition.tick(); return; }
         if (model == null || SPEAKERS.isEmpty()) return;
         WORKER.execute(() -> flushIdle(System.currentTimeMillis()));
     }

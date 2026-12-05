@@ -25,6 +25,14 @@ dependencies {
     include("com.alphacephei:vosk:0.3.45") { transitive = false }
 }
 
+sourceSets {
+    main {
+        resources {
+            srcDir 'natives'   // prebuilt whisper libraries (built by the whisper-natives workflow)
+        }
+    }
+}
+
 processResources {
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {

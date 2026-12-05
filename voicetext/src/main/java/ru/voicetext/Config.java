@@ -10,6 +10,12 @@ import java.nio.file.Path;
 /** Mod settings, stored as JSON in the config folder. */
 public final class Config {
     public enum FontChoice { NUNITO, COMFORTAA, MINECRAFT }
+    public enum EngineChoice { WHISPER, VOSK }
+    public enum WhisperModelChoice {
+        BASE("ggml-base-q5_1.bin", 60), SMALL("ggml-small-q5_1.bin", 190);
+        public final String file; public final int mb;
+        WhisperModelChoice(String f, int mb) { this.file = f; this.mb = mb; }
+    }
     public enum EffectChoice { SCATTER, FALL, FADE, DISSOLVE, RANDOM }
     public enum ColorChoice {
         WHITE(0xFFFFFF), YELLOW(0xFFE45C), CYAN(0x7CF0FF), LIME(0x9BFF7A), PINK(0xFF9EE0);
@@ -20,6 +26,10 @@ public final class Config {
     public boolean enabled = true;
     /** recognise speech of other players (needs Simple Voice Chat) */
     public boolean recognize = true;
+    public EngineChoice engine = EngineChoice.WHISPER;
+    public WhisperModelChoice whisperModel = WhisperModelChoice.SMALL;
+    /** language code for Whisper ("ru", "en", ... or "auto") */
+    public String whisperLang = "ru";
     public boolean showNames = true;
     /** how strongly quiet voices are lifted before recognition (1 = normal, more = louder) */
     public float voiceBoost = 2.0f;
@@ -73,6 +83,9 @@ public final class Config {
     }
 
     private void sanitize() {
+        if (engine == null) engine = EngineChoice.WHISPER;
+        if (whisperModel == null) whisperModel = WhisperModelChoice.SMALL;
+        if (whisperLang == null || whisperLang.isBlank()) whisperLang = "ru";
         if (font == null) font = FontChoice.NUNITO;
         if (effect == null) effect = EffectChoice.RANDOM;
         if (color == null) color = ColorChoice.WHITE;
