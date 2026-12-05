@@ -5,9 +5,6 @@ import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.vosk.LibVosk;
-import org.vosk.LogLevel;
-import org.vosk.Model;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -52,14 +49,15 @@ public final class Recognition {
     static final AtomicInteger FRAMES_IN = new AtomicInteger(), FRAMES_DONE = new AtomicInteger(), PHRASES = new AtomicInteger();
     static volatile String lastError = "нет", lastHeard = "нет";
 
-    private static volatile Model model;
+    private static volatile Engine model;
+    private static volatile boolean phone;
     private static volatile boolean loading, failed;
 
     /** only touched by the worker thread */
     private static final Map<UUID, Speaker> SPEAKERS = new HashMap<>();
 
     private static final class Speaker {
-        org.vosk.Recognizer rec;
+        Engine.Rec rec;
         long lastFrame;
         String name;
     }
@@ -93,16 +91,24 @@ public final class Recognition {
                     chat("Скачиваю модель распознавания речи (около 46 МБ), это один раз...");
                     download(d);
                 }
-                LibVosk.setLogLevel(LogLevel.WARNINGS);
-                model = new Model(modelDir.toString());
+                if (phone) {
+                    Path n = d.resolve("native");
+                    model = new Engine.Jni(n.resolve("libvosk.so").toAbsolutePath().toString(),
+                            n.resolve("libvoskjni.so").toAbsolutePath().toString(), modelDir.toString());
+                } else {
+                    model = new Engine.Jna(modelDir.toString());
+                }
                 chat("Распознавание речи готово.");
             } catch (Throwable e) {
                 failed = true;
                 failedAt = System.currentTimeMillis();
                 lastError = String.valueOf(e);
-                System.err.println("[voicetext] recognition setup failed: " + e);
+                Throwable root = e;
+                while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+                if (root != e) lastError = e + " <- " + root;
+                System.err.println("[voicetext] recognition setup failed: " + lastError);
                 e.printStackTrace();
-                chat("Не удалось запустить распознавание речи: " + e + ". Через минуту попробую снова. Можно положить файл " + MODEL_NAME + ".zip в папку config/voicetext вручную.");
+                chat("Не удалось запустить распознавание речи: " + lastError + ". Через минуту попробую снова. Можно положить файл " + MODEL_NAME + ".zip в папку config/voicetext вручную.");
             } finally {
                 loading = false;
             }
@@ -133,7 +139,8 @@ public final class Recognition {
         } else if (arm) {
             // phones and tablets (PojavLauncher, Zalith, ...): the Android build of the library
             folder = "android-aarch64/";
-            files = new String[]{"libvosk.so"};
+            files = new String[]{"libvosk.so", "libvoskjni.so"};
+            phone = true;
         } else {
             folder = "linux-x86-64/";
             files = new String[]{"libvosk.so"};
@@ -223,7 +230,7 @@ public final class Recognition {
     }
 
     private static void process(UUID id, String name, short[] pcm, long now) {
-        Model m = model;
+        Engine m = model;
         if (m == null) return;
         flushIdle(now);
         Speaker sp = SPEAKERS.get(id);
@@ -231,7 +238,7 @@ public final class Recognition {
             if (SPEAKERS.size() >= MAX_SPEAKERS) return;
             sp = new Speaker();
             try {
-                sp.rec = new org.vosk.Recognizer(m, 16000.0f);
+                sp.rec = m.newRecognizer(16000.0f);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -239,7 +246,7 @@ public final class Recognition {
         }
         sp.name = name;
         sp.lastFrame = now;
-        if (sp.rec.acceptWaveForm(pcm, pcm.length)) emit(sp, sp.rec.getResult());
+        if (sp.rec.accept(pcm, pcm.length)) emit(sp, sp.rec.result());
     }
 
     /** speakers that stopped talking: finish their phrase and free the recogniser */
@@ -248,7 +255,7 @@ public final class Recognition {
         while (it.hasNext()) {
             Speaker sp = it.next().getValue();
             if (now - sp.lastFrame > GAP_MS) {
-                emit(sp, sp.rec.getFinalResult());
+                emit(sp, sp.rec.finalResult());
                 sp.rec.close();
                 it.remove();
             }
