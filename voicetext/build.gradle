@@ -11,6 +11,7 @@ base {
 
 repositories {
     maven { name = 'Minecraft'; url = 'https://libraries.minecraft.net/' }
+    maven { name = 'VoiceChat'; url = 'https://maven.maxhenkel.de/repository/public' }
     mavenCentral()
 }
 
@@ -18,6 +19,10 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:2.6.27"
+    // speech recognition; JNA itself is already shipped with Minecraft, so it is not bundled again
+    implementation("com.alphacephei:vosk:0.3.45") { transitive = false }
+    include("com.alphacephei:vosk:0.3.45") { transitive = false }
 }
 
 processResources {

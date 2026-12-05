@@ -45,44 +45,55 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void init() {
         Config c = Config.get();
-        int w = 220;
-        int x = this.width / 2 - w / 2;
-        int y = this.height / 2 - 100;
+        int w = 150, gap = 6;
+        int x1 = this.width / 2 - w - gap / 2;
+        int x2 = this.width / 2 + gap / 2;
+        int y = this.height / 2 - 92;
         int step = 24;
+        int ya = y, yb = y;
 
-        addRenderableWidget(cycle(x, y, w, "Субтитры", c.enabled, new Boolean[]{true, false},
-                v -> v ? "включены" : "выключены", v -> c.enabled = v)); y += step;
-        addRenderableWidget(cycle(x, y, w, "Шрифт", c.font, Config.FontChoice.values(), v -> switch (v) {
-            case NUNITO -> "Nunito (скруглённый)";
-            case COMFORTAA -> "Comfortaa (круглый)";
+        addRenderableWidget(cycle(x1, ya, w, "Субтитры", c.enabled, new Boolean[]{true, false},
+                v -> v ? "вкл" : "выкл", v -> c.enabled = v)); ya += step;
+        addRenderableWidget(cycle(x1, ya, w, "Шрифт", c.font, Config.FontChoice.values(), v -> switch (v) {
+            case NUNITO -> "Nunito";
+            case COMFORTAA -> "Comfortaa";
             case MINECRAFT -> "Minecraft";
-        }, v -> c.font = v)); y += step;
-        addRenderableWidget(cycle(x, y, w, "Исчезновение", c.effect, Config.EffectChoice.values(), v -> switch (v) {
+        }, v -> c.font = v)); ya += step;
+        addRenderableWidget(cycle(x1, ya, w, "Исчезновение", c.effect, Config.EffectChoice.values(), v -> switch (v) {
             case SCATTER -> "рассеивание";
-            case FALL -> "падение букв";
+            case FALL -> "падение";
             case FADE -> "затухание";
             case DISSOLVE -> "растворение";
-            case RANDOM -> "случайное";
-        }, v -> c.effect = v)); y += step;
-        addRenderableWidget(cycle(x, y, w, "Цвет", c.color, Config.ColorChoice.values(), v -> switch (v) {
+            case RANDOM -> "случайно";
+        }, v -> c.effect = v)); ya += step;
+        addRenderableWidget(cycle(x1, ya, w, "Цвет", c.color, Config.ColorChoice.values(), v -> switch (v) {
             case WHITE -> "белый";
             case YELLOW -> "жёлтый";
             case CYAN -> "голубой";
             case LIME -> "салатовый";
             case PINK -> "розовый";
-        }, v -> c.color = v)); y += step;
-        addRenderableWidget(new Slider(x, y, w, "Размер букв", "x", 0.5f, 2.5f, c.size, v -> c.size = v)); y += step;
-        addRenderableWidget(new Slider(x, y, w, "Время на экране", " с", 1f, 12f, c.lifetime, v -> c.lifetime = v)); y += step;
-        addRenderableWidget(new Slider(x, y, w, "Длительность эффекта", " с", 0.5f, 4f, c.fade, v -> c.fade = v)); y += step;
-        addRenderableWidget(cycle(x, y, w, "Тень у букв", c.shadow, new Boolean[]{true, false},
-                v -> v ? "да" : "нет", v -> c.shadow = v)); y += step;
-        addRenderableWidget(cycle(x, y, w, "Видно сквозь стены", c.seeThrough, new Boolean[]{false, true},
-                v -> v ? "да" : "нет", v -> c.seeThrough = v)); y += step;
+        }, v -> c.color = v)); ya += step;
+        addRenderableWidget(new Slider(x1, ya, w, "Размер", "x", 0.5f, 2.5f, c.size, v -> c.size = v)); ya += step;
+        addRenderableWidget(new Slider(x1, ya, w, "На экране", " с", 1f, 12f, c.lifetime, v -> c.lifetime = v)); ya += step;
 
+        addRenderableWidget(cycle(x2, yb, w, "Распознавание", c.recognize, new Boolean[]{true, false},
+                v -> v ? "вкл" : "выкл", v -> { c.recognize = v; if (v) Recognition.ensureModel(); })); yb += step;
+        addRenderableWidget(cycle(x2, yb, w, "Ники", c.showNames, new Boolean[]{true, false},
+                v -> v ? "показывать" : "нет", v -> c.showNames = v)); yb += step;
+        addRenderableWidget(cycle(x2, yb, w, "Мои слова", c.showSelf, new Boolean[]{false, true},
+                v -> v ? "показывать" : "нет", v -> c.showSelf = v)); yb += step;
+        addRenderableWidget(new Slider(x2, yb, w, "Радиус", " бл", 5f, 100f, c.hearRadius, v -> c.hearRadius = v)); yb += step;
+        addRenderableWidget(new Slider(x2, yb, w, "Эффект", " с", 0.5f, 4f, c.fade, v -> c.fade = v)); yb += step;
+        addRenderableWidget(cycle(x2, yb, w, "Тень", c.shadow, new Boolean[]{true, false},
+                v -> v ? "да" : "нет", v -> c.shadow = v)); yb += step;
+
+        int yy = Math.max(ya, yb) + 4;
+        addRenderableWidget(cycle(x1, yy, w, "Сквозь стены", c.seeThrough, new Boolean[]{false, true},
+                v -> v ? "да" : "нет", v -> c.seeThrough = v));
         addRenderableWidget(Button.builder(Component.literal("Тест"), b -> SubtitleManager.say("Привет! Это тест субтитров"))
-                .bounds(x, y + 4, w / 2 - 2, 20).build());
+                .bounds(x2, yy, w / 2 - 2, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Готово"), b -> onClose())
-                .bounds(x + w / 2 + 2, y + 4, w / 2 - 2, 20).build());
+                .bounds(x2 + w / 2 + 2, yy, w / 2 - 2, 20).build());
     }
 
     @Override

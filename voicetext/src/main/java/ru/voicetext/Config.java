@@ -18,6 +18,13 @@ public final class Config {
     }
 
     public boolean enabled = true;
+    /** recognise speech of other players (needs Simple Voice Chat) */
+    public boolean recognize = true;
+    public boolean showNames = true;
+    /** also show what you say yourself */
+    public boolean showSelf = false;
+    /** only players closer than this (blocks) are recognised */
+    public float hearRadius = 40f;
     public FontChoice font = FontChoice.NUNITO;
     public EffectChoice effect = EffectChoice.RANDOM;
     public ColorChoice color = ColorChoice.WHITE;
@@ -71,5 +78,6 @@ public final class Config {
         lifetime = Math.max(1.0f, Math.min(20.0f, lifetime));
         fade = Math.max(0.5f, Math.min(5.0f, fade));
         maxActive = Math.max(1, Math.min(20, maxActive));
+        hearRadius = Math.max(5f, Math.min(128f, hearRadius));
     }
 }

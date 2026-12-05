@@ -33,6 +33,7 @@ public final class VoiceTextClient implements ClientModInitializer {
                 mc.setScreen(new SettingsScreen());
             }
             if (mc.level == null) SubtitleManager.clear();
+            else Recognition.tick();
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
