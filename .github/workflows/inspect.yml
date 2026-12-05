@@ -14,6 +14,10 @@ jobs:
       - run: chmod +x gradlew && ./gradlew build --no-daemon -q
       - name: dump
         run: |
-          echo "=== jars"; find ~/.gradle -name '*.jar' | grep -iE "minecraft|fabric-rendering|fabric-api-base|fabric-lifecycle|fabric-command|fabric-key" | grep -v sources | head -30
-          M=$(find ~/.gradle -name '*.jar' | grep -iE "minecraft.*(merged|client)|loom-cache.*minecraft" | grep -v sources | head -1); echo "MC=$M"
-          mkdir -p /tmp/d; for j in $(find ~/.gradle -name '*.jar' | grep -iE "fabric-rendering-v1|fabric-api-base"); do unzip -l $j | grep -oE "net/fabricmc/[a-z0-9/]*rendering[a-z0-9/]*/[A-Za-z]+\.class" ; done | sort -u | head -80
+          MC=~/.gradle/caches/fabric-loom/26.1.2/minecraft-client.jar
+          FR=$(find ~/.gradle -name 'fabric-rendering-v1-*.jar' | grep -v sources | head -1)
+          echo "###A"; javap -p -cp $FR net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents 'net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext' net.fabricmc.fabric.api.client.rendering.v1.level.AbstractLevelRenderContext 2>&1 | grep -v "^Picked"
+          echo "###B"; javap -p -cp $MC 'net.minecraft.world.entity.Display$TextDisplay' 2>&1 | grep -v "^Picked"
+          echo "###C"; javap -p -cp $MC net.minecraft.client.gui.Font 2>&1 | grep -E "public|submit|draw|width" | head -50
+          echo "###D"; javap -p -cp $MC net.minecraft.client.multiplayer.ClientLevel 2>&1 | grep -E "addEntity|addFreshEntity|removeEntity|putNonPlayerEntity" 
+          echo "###E"; javap -p -cp $MC net.minecraft.client.renderer.SubmitNodeCollector 2>&1 | grep -iE "submit|text" | head -30
