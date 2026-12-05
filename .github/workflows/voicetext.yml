@@ -74,3 +74,13 @@ jobs:
           git add voicetext
           git commit -m "voicetext build ${{ github.sha }}" || true
           git push origin HEAD:builds --force
+      - name: Publish jar as release asset
+        if: success()
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          F=$(ls voicetext/build/libs/voicetext-*.jar | grep -v sources | head -1)
+          cp "$F" /tmp/voicetext.jar
+          gh release view voicetext-latest >/dev/null 2>&1 || gh release create voicetext-latest --title "Voice Text (latest build)" --notes "Latest build of the mod. Download voicetext.jar."
+          gh release upload voicetext-latest /tmp/voicetext.jar --clobber
