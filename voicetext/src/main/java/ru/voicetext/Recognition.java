@@ -105,17 +105,23 @@ public final class Recognition {
         Files.createDirectories(dir);
         String os = System.getProperty("os.name").toLowerCase();
         String arch = System.getProperty("os.arch").toLowerCase();
-        if (!(arch.contains("amd64") || arch.contains("x86_64")))
-            throw new IllegalStateException("неподдерживаемый процессор: " + arch);
+        boolean arm = arch.contains("aarch64") || arch.contains("arm64");
+        boolean x86 = arch.contains("amd64") || arch.contains("x86_64");
+        if (!arm && !x86) throw new IllegalStateException("неподдерживаемый процессор: " + arch);
 
         String[] files;
         String folder;
         if (os.contains("win")) {
+            if (!x86) throw new IllegalStateException("Windows на ARM не поддерживается");
             folder = "win32-x86-64/";
             files = new String[]{"libwinpthread-1.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libvosk.dll"};
         } else if (os.contains("mac")) {
             folder = "darwin/";
             files = new String[]{"libvosk.dylib"};
+        } else if (arm) {
+            // phones and tablets (PojavLauncher, Zalith, ...): the Android build of the library
+            folder = "android-aarch64/";
+            files = new String[]{"libvosk.so"};
         } else {
             folder = "linux-x86-64/";
             files = new String[]{"libvosk.so"};
