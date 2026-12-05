@@ -22,6 +22,24 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
+      - name: Download fonts (Nunito, Comfortaa)
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p /tmp/f && cd /tmp/f
+          npm pack @expo-google-fonts/nunito @expo-google-fonts/comfortaa >/dev/null
+          for t in *.tgz; do tar xzf $t; mv package $t.dir; done
+          find . -name '*.ttf' | sort | head -40
+          N=$(find . -name 'Nunito_600SemiBold.ttf' | head -1); C=$(find . -name 'Comfortaa_500Medium.ttf' | head -1)
+          test -n "$N" && test -n "$C"
+          D=$GITHUB_WORKSPACE/voicetext/src/main/resources/assets/voicetext/font
+          cp "$N" $D/nunito.ttf; cp "$C" $D/comfortaa.ttf
+          pip install -q fonttools
+          python3 -c "
+          from fontTools.ttLib import TTFont
+          for f in ('nunito','comfortaa'):
+              cm=TTFont('$D/'+f+'.ttf').getBestCmap()
+              print(f, 'cyrillic:', all(ord(ch) in cm for ch in 'абвгдежзийклмнопрстуфхцчшщъыьэюяАЯёЁ'))
+          "
       - name: Build mod
         run: ./gradlew build --no-daemon
       - uses: actions/upload-artifact@v4

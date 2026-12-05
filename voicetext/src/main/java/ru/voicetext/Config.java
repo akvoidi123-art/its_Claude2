@@ -1,0 +1,75 @@
+package ru.voicetext;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Mod settings, stored as JSON in the config folder. */
+public final class Config {
+    public enum FontChoice { NUNITO, COMFORTAA, MINECRAFT }
+    public enum EffectChoice { SCATTER, FALL, FADE, DISSOLVE, RANDOM }
+    public enum ColorChoice {
+        WHITE(0xFFFFFF), YELLOW(0xFFE45C), CYAN(0x7CF0FF), LIME(0x9BFF7A), PINK(0xFF9EE0);
+        public final int rgb;
+        ColorChoice(int rgb) { this.rgb = rgb; }
+    }
+
+    public boolean enabled = true;
+    public FontChoice font = FontChoice.NUNITO;
+    public EffectChoice effect = EffectChoice.RANDOM;
+    public ColorChoice color = ColorChoice.WHITE;
+    public boolean shadow = true;
+    public boolean seeThrough = false;
+    /** letter size multiplier */
+    public float size = 1.0f;
+    /** how long a subtitle stays fully visible, seconds */
+    public float lifetime = 4.0f;
+    /** how long the disappearing effect lasts, seconds */
+    public float fade = 1.6f;
+    /** at most this many subtitles at once */
+    public int maxActive = 8;
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static Config instance = new Config();
+
+    public static Config get() { return instance; }
+
+    private static Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve("voicetext.json");
+    }
+
+    public static void load() {
+        try {
+            Path f = file();
+            if (Files.exists(f)) {
+                Config c = GSON.fromJson(Files.readString(f), Config.class);
+                if (c != null) instance = c;
+            }
+        } catch (Exception e) {
+            System.err.println("[voicetext] cannot read config: " + e);
+        }
+        instance.sanitize();
+    }
+
+    public static void save() {
+        try {
+            instance.sanitize();
+            Files.writeString(file(), GSON.toJson(instance));
+        } catch (Exception e) {
+            System.err.println("[voicetext] cannot write config: " + e);
+        }
+    }
+
+    private void sanitize() {
+        if (font == null) font = FontChoice.NUNITO;
+        if (effect == null) effect = EffectChoice.RANDOM;
+        if (color == null) color = ColorChoice.WHITE;
+        size = Math.max(0.4f, Math.min(3.0f, size));
+        lifetime = Math.max(1.0f, Math.min(20.0f, lifetime));
+        fade = Math.max(0.5f, Math.min(5.0f, fade));
+        maxActive = Math.max(1, Math.min(20, maxActive));
+    }
+}

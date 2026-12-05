@@ -1,8 +1,54 @@
 package ru.voicetext;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 
 public final class VoiceTextClient implements ClientModInitializer {
+
+    private static KeyMapping settingsKey;
+    private static volatile boolean openSettings;
+
     @Override
-    public void onInitializeClient() { }
+    public void onInitializeClient() {
+        Config.load();
+
+        KeyMapping.Category category = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath("voicetext", "main"));
+        settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.voicetext.settings", InputConstants.Type.KEYSYM, InputConstants.KEY_RBRACKET, category));
+
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (settingsKey.consumeClick()) openSettings = true;
+            if (openSettings && mc.screen == null) {
+                openSettings = false;
+                mc.setScreen(new SettingsScreen());
+            }
+            if (mc.level == null) SubtitleManager.clear();
+        });
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
+                dispatcher.register(ClientCommands.literal("voicetext")
+                        .executes(ctx -> { openSettings = true; return 1; })
+                        .then(ClientCommands.literal("test")
+                                .then(ClientCommands.argument("text", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            SubtitleManager.say(StringArgumentType.getString(ctx, "text"));
+                                            return 1;
+                                        })))));
+
+        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
+            var buffers = context.bufferSource();
+            SubtitleManager.render(buffers);
+            buffers.endBatch();
+        });
+    }
 }
