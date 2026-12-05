@@ -46,6 +46,8 @@ final class WhisperRecognition {
     private static volatile String lastError = "нет", lastHeard = "нет";
     private static volatile long lastMs;
     private static volatile String loadedModel = "";
+    private static volatile String stage = "-";
+    private static volatile long dlBytes, dlTotal;
 
     private static final class Buf {
         final short[] data = new short[MAX_SAMPLES];
@@ -81,14 +83,18 @@ final class WhisperRecognition {
                 Path d = dir();
                 Path modelFile = d.resolve("whisper").resolve(wanted.file);
                 Files.createDirectories(modelFile.getParent());
+                stage = "проверка файла модели";
                 if (!Files.exists(modelFile)) {
+                    stage = "скачивание модели";
                     chat("Скачиваю модель Whisper (около " + wanted.mb + " МБ), это один раз...");
                     download(wanted.file, modelFile);
                 }
                 long old = ctx;
                 ctx = 0;
                 if (old != 0) WORKER.execute(() -> WhisperJni.free(old));
+                stage = "загрузка библиотеки и открытие модели";
                 ctx = loadNative(d, modelFile);
+                stage = "готово";
                 if (ctx == 0) throw new IllegalStateException("модель не открылась: " + modelFile);
                 loadedModel = wanted.file;
                 chat("Распознавание речи (Whisper) готово.");
@@ -187,9 +193,22 @@ final class WhisperRecognition {
                 c.setReadTimeout(60000);
                 c.setRequestProperty("User-Agent", "voicetext-mod");
                 if (c.getResponseCode() != 200) throw new IllegalStateException("ответ " + c.getResponseCode() + " от " + url);
+                dlTotal = c.getContentLengthLong();
+                dlBytes = 0;
+                long nextReport = 0;
                 try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(part)) {
-                    in.transferTo(out);
+                    byte[] buf = new byte[64 * 1024];
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        out.write(buf, 0, r);
+                        dlBytes += r;
+                        if (dlTotal > 0 && dlBytes >= nextReport) {
+                            if (nextReport > 0) chat("Скачано " + (dlBytes * 100 / dlTotal) + "% модели...");
+                            nextReport = dlBytes + Math.max(dlTotal / 5, 1);
+                        }
+                    }
                 }
+                if (dlTotal > 0 && dlBytes != dlTotal) throw new IllegalStateException("скачано " + dlBytes + " из " + dlTotal + " байт");
                 Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
                 return;
             } catch (Exception e) {
@@ -305,7 +324,8 @@ final class WhisperRecognition {
     }
 
     static String status() {
-        return "движок Whisper (" + Config.get().whisperModel.name().toLowerCase() + "): "
+        return "движок Whisper (" + Config.get().whisperModel.name().toLowerCase() + ", этап: " + stage
+                + (dlTotal > 0 && "скачивание модели".equals(stage) ? ", скачано " + dlBytes / 1048576 + " из " + dlTotal / 1048576 + " МБ" : "") + "): "
                 + (ctx != 0 ? "готов" : loading ? "загружается" : failed ? "ошибка" : "не запускался")
                 + "; фраз распознано: " + PHRASES.get() + ", последняя заняла " + lastMs + " мс"
                 + "; очередь: " + JOBS.get() + "; последняя ошибка: " + lastError + "; последний текст: " + lastHeard;
