@@ -39,6 +39,13 @@ public final class VoiceTextClient implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
                 dispatcher.register(ClientCommands.literal("voicetext")
                         .executes(ctx -> { openSettings = true; return 1; })
+                        .then(ClientCommands.literal("status").executes(ctx -> {
+                            var mc = Minecraft.getInstance();
+                            if (mc.player != null) mc.player.sendSystemMessage(
+                                    net.minecraft.network.chat.Component.literal("[Voice Text] " + Recognition.status()));
+                            Recognition.ensureModel();
+                            return 1;
+                        }))
                         .then(ClientCommands.literal("test")
                                 .then(ClientCommands.argument("text", StringArgumentType.greedyString())
                                         .executes(ctx -> {

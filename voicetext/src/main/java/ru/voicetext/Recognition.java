@@ -48,6 +48,10 @@ public final class Recognition {
     });
     private static final AtomicInteger PENDING = new AtomicInteger();
 
+    // counters for /voicetext status
+    static final AtomicInteger FRAMES_IN = new AtomicInteger(), FRAMES_DONE = new AtomicInteger(), PHRASES = new AtomicInteger();
+    static volatile String lastError = "нет", lastHeard = "нет";
+
     private static volatile Model model;
     private static volatile boolean loading, failed;
 
@@ -95,6 +99,7 @@ public final class Recognition {
             } catch (Throwable e) {
                 failed = true;
                 failedAt = System.currentTimeMillis();
+                lastError = String.valueOf(e);
                 System.err.println("[voicetext] recognition setup failed: " + e);
                 e.printStackTrace();
                 chat("Не удалось запустить распознавание речи: " + e + ". Через минуту попробую снова. Можно положить файл " + MODEL_NAME + ".zip в папку config/voicetext вручную.");
@@ -191,6 +196,7 @@ public final class Recognition {
 
     /** called from the voice chat thread for every frame of someone's voice */
     public static void feed(UUID speaker, String name, short[] pcm48k) {
+        FRAMES_IN.incrementAndGet();
         if (!Config.get().recognize || pcm48k == null || pcm48k.length < 3) return;
         if (model == null) { ensureModel(); return; }
         if (PENDING.get() > MAX_QUEUE) return;
@@ -206,7 +212,9 @@ public final class Recognition {
         WORKER.execute(() -> {
             try {
                 process(speaker, name, pcm16k, now);
+                FRAMES_DONE.incrementAndGet();
             } catch (Throwable t) {
+                lastError = String.valueOf(t);
                 System.err.println("[voicetext] recognition error: " + t);
             } finally {
                 PENDING.decrementAndGet();
@@ -252,6 +260,8 @@ public final class Recognition {
             JsonObject o = JsonParser.parseString(json).getAsJsonObject();
             String text = o.has("text") ? o.get("text").getAsString().trim() : "";
             if (text.isEmpty()) return;
+            PHRASES.incrementAndGet();
+            lastHeard = text;
             Config cfg = Config.get();
             String line = (cfg.showNames && sp.name != null && !sp.name.isEmpty()) ? sp.name + ": " + text : text;
             Minecraft.getInstance().execute(() -> SubtitleManager.say(line));
@@ -259,6 +269,12 @@ public final class Recognition {
     }
 
     /** a sentence that ended in silence is only finished when the next frame (or the idle check) comes, so poke it */
+    public static String status() {
+        return "модель: " + (model != null ? "загружена" : loading ? "загружается" : failed ? "ошибка" : "не запускалась")
+                + "; кадров голоса получено: " + FRAMES_IN.get() + ", обработано: " + FRAMES_DONE.get()
+                + "; фраз распознано: " + PHRASES.get() + "; последняя ошибка: " + lastError + "; последний текст: " + lastHeard;
+    }
+
     public static void tick() {
         if (model == null || SPEAKERS.isEmpty()) return;
         WORKER.execute(() -> flushIdle(System.currentTimeMillis()));
