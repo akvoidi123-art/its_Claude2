@@ -28,6 +28,12 @@ final class AiAssistant {
 
     private AiAssistant() { }
 
+    /** the free service answers once per ~45 seconds; this carries how long to wait */
+    private static final class RateLimit extends Exception {
+        final int seconds;
+        RateLimit(int seconds, String body) { super("лимит бесплатного сервиса: " + (body.length() > 160 ? body.substring(0, 160) : body)); this.seconds = seconds; }
+    }
+
     private static void chat(String text) {
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
@@ -96,7 +102,17 @@ final class AiAssistant {
         chat("Вопрос: " + question);
         Thread t = new Thread(() -> {
             try {
-                String answer = request(cfg, question);
+                String answer = null;
+                for (int attempt = 0; attempt < 3; attempt++) {
+                    try {
+                        answer = request(cfg, question);
+                        break;
+                    } catch (RateLimit rl) {                    // free service: one reply per ~45 s, wait and ask again
+                        if (attempt == 2) throw new IllegalStateException(rl.getMessage());
+                        chat("Бесплатный сервис отвечает не чаще раза в минуту. Подожду " + rl.seconds + " с и повторю.");
+                        Thread.sleep(rl.seconds * 1000L);
+                    }
+                }
                 if (answer == null || answer.isBlank()) { chat("ИИ вернул пустой ответ."); return; }
                 answer = answer.replaceAll("[*_`#]", "").replaceAll("\\s+", " ").trim();
                 if (answer.length() > 260) answer = answer.substring(0, 257) + "...";
@@ -141,6 +157,11 @@ final class AiAssistant {
         int code = c.getResponseCode();
         InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
         String resp = in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        if (code == 402 || code == 429) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("[Rr]etry after (\\d+)").matcher(resp);
+            int sec = m.find() ? Integer.parseInt(m.group(1)) + 2 : 20;
+            throw new RateLimit(Math.min(sec, 70), resp);
+        }
         if (code < 200 || code >= 300) {
             String snip = resp.length() > 200 ? resp.substring(0, 200) : resp;
             throw new IllegalStateException("сервис ответил " + code + ": " + snip);
