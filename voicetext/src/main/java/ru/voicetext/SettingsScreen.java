@@ -118,7 +118,7 @@ public final class SettingsScreen extends Screen {
                 case LIME -> "салатовый";
                 case PINK -> "розовый";
             }, v -> c.aiColor = v)); ya += step;
-            ya = field(x1, ya, full, "Ключ", c.aiKey, 300, v -> c.aiKey = v.trim());
+            ya = field(x1, ya, full, "Ключ*", c.aiKey, 300, v -> c.aiKey = v.trim());
             ya = field(x1, ya, full, "Модель", c.aiModel, 120, v -> c.aiModel = v.trim());
             ya = field(x1, ya, full, "Адрес", c.aiEndpoint, 300, v -> c.aiEndpoint = v.trim());
             yb = ya;

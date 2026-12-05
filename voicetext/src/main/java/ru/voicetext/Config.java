@@ -28,8 +28,8 @@ public final class Config {
     public boolean recognize = true;
     /** AI assistant: ask a question by voice, the answer floats in the world */
     public boolean aiEnabled = true;
-    public String aiEndpoint = "https://openrouter.ai/api/v1/chat/completions";
-    public String aiModel = "meta-llama/llama-3.3-70b-instruct:free";
+    public String aiEndpoint = "https://text.pollinations.ai/openai";
+    public String aiModel = "openai";
     public String aiKey = "";
     public ColorChoice aiColor = ColorChoice.LIME;
     public EngineChoice engine = EngineChoice.WHISPER;
@@ -92,7 +92,11 @@ public final class Config {
         if (engine == null) engine = EngineChoice.WHISPER;
         if (whisperModel == null) whisperModel = WhisperModelChoice.SMALL;
         if (whisperLang == null || whisperLang.isBlank()) whisperLang = "ru";
-        if (aiEndpoint == null || aiEndpoint.isBlank()) aiEndpoint = "https://openrouter.ai/api/v1/chat/completions";
+        if (aiEndpoint == null || aiEndpoint.isBlank()
+                || (aiEndpoint.contains("openrouter.ai") && (aiKey == null || aiKey.isBlank()))) {   // old default: needs a key, switch to the free one
+            aiEndpoint = "https://text.pollinations.ai/openai";
+            aiModel = "openai";
+        }
         if (aiModel == null) aiModel = "";
         if (aiKey == null) aiKey = "";
         if (aiColor == null) aiColor = ColorChoice.LIME;

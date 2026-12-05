@@ -45,10 +45,6 @@ final class AiAssistant {
     static void begin() {
         Config cfg = Config.get();
         if (!cfg.aiEnabled) { chat("ИИ-режим выключен в настройках."); return; }
-        if (cfg.aiKey.isBlank()) {
-            chat("Сначала впиши ключ ИИ-сервиса: меню (клавиша ]), вкладка «ИИ», или команда /voicetext aikey <ключ>.");
-            return;
-        }
         WhisperRecognition.ensureModel();
         synchronized (BUF) { n = 0; }
         heard = false;
@@ -97,7 +93,6 @@ final class AiAssistant {
     /** sends a question (typed or recognised) to the AI service and shows the answer */
     static void ask(String question) {
         Config cfg = Config.get();
-        if (cfg.aiKey.isBlank()) { chat("Нет ключа ИИ-сервиса: /voicetext aikey <ключ>"); return; }
         chat("Вопрос: " + question);
         Thread t = new Thread(() -> {
             try {
@@ -118,7 +113,7 @@ final class AiAssistant {
     private static String request(Config cfg, String question) throws Exception {
         JsonObject body = new JsonObject();
         body.addProperty("model", cfg.aiModel);
-        body.addProperty("max_tokens", 300);
+        body.addProperty("max_tokens", 700);
         body.addProperty("temperature", 0.6);
         JsonArray msgs = new JsonArray();
         JsonObject sys = new JsonObject();
@@ -138,7 +133,7 @@ final class AiAssistant {
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("Authorization", "Bearer " + cfg.aiKey.trim());
+        if (!cfg.aiKey.isBlank()) c.setRequestProperty("Authorization", "Bearer " + cfg.aiKey.trim());   // the free default needs no key
         c.setRequestProperty("User-Agent", "voicetext-mod");
         try (OutputStream out = c.getOutputStream()) {
             out.write(body.toString().getBytes(StandardCharsets.UTF_8));
