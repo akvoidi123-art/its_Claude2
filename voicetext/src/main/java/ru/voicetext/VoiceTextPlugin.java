@@ -17,7 +17,10 @@ public final class VoiceTextPlugin implements VoicechatPlugin {
 
     @Override
     public void registerEvents(EventRegistration reg) {
-        reg.registerEvent(ClientReceiveSoundEvent.class, this::onReceive);
+        // Simple Voice Chat dispatches received audio by its concrete kind, so each kind is registered on its own
+        reg.registerEvent(ClientReceiveSoundEvent.EntitySound.class, this::onReceive);
+        reg.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, this::onReceive);
+        reg.registerEvent(ClientReceiveSoundEvent.StaticSound.class, this::onReceive);
         reg.registerEvent(ClientSoundEvent.class, this::onOwnVoice);
     }
 

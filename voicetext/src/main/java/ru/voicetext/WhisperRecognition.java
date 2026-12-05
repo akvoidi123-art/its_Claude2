@@ -35,6 +35,7 @@ final class WhisperRecognition {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "voicetext-whisper");
         t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);      // the game must not stutter while a phrase is being recognised
         return t;
     });
     private static final AtomicInteger JOBS = new AtomicInteger();
@@ -292,7 +293,7 @@ final class WhisperRecognition {
         for (int i = 0; i < pcm.length; i++) f[pad + i] = (float) (pcm[i] * gain / 32768.0);
 
         int cores = Runtime.getRuntime().availableProcessors();
-        int threads = Math.max(2, Math.min(6, cores / 2));
+        int threads = Math.max(2, Math.min(4, cores / 3));   // leave most cores to the game
         long t0 = System.currentTimeMillis();
         byte[] out = WhisperJni.transcribe(h, f, f.length, cfg.whisperLang, threads);
         lastMs = System.currentTimeMillis() - t0;
