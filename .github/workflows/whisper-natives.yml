@@ -1,0 +1,88 @@
+name: whisper-natives
+on:
+  workflow_dispatch:
+  push:
+    paths: ['voicetext/src/main/native/whisper/**', '.github/workflows/whisper-natives.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux,   os: ubuntu-latest,  dir: linux-x86-64,   lib: libvoicewhisper.so }
+          - { name: android, os: ubuntu-latest,  dir: android-aarch64, lib: libvoicewhisper.so }
+          - { name: windows, os: windows-latest, dir: win32-x86-64,   lib: voicewhisper.dll }
+          - { name: mac,     os: macos-latest,   dir: darwin-arm64,   lib: libvoicewhisper.dylib }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - name: Get whisper.cpp
+        shell: bash
+        run: |
+          TAG=$(git ls-remote --tags --refs https://github.com/ggml-org/whisper.cpp 'v*' | sed 's#.*refs/tags/##' | sort -V | tail -1)
+          echo "whisper.cpp $TAG"
+          git clone --depth 1 --branch "$TAG" https://github.com/ggml-org/whisper.cpp "$RUNNER_TEMP/whisper.cpp"
+      - name: Build
+        shell: bash
+        run: |
+          W="$RUNNER_TEMP/whisper.cpp"
+          SRC="$GITHUB_WORKSPACE/voicetext/src/main/native/whisper"
+          OUT="$GITHUB_WORKSPACE/out/${{ matrix.dir }}"
+          mkdir -p "$OUT"
+          J="$JAVA_HOME"
+          case "${{ matrix.name }}" in
+            linux)
+              cmake -S "$SRC" -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_DIR="$W" -DJNI_DIRS="$J/include;$J/include/linux" \
+                -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+              cmake --build build --config Release -j4 --target voicewhisper
+              cp build/libvoicewhisper.so "$OUT/" ;;
+            android)
+              NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+              cmake -S "$SRC" -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_DIR="$W" -DJNI_DIRS="$J/include;$J/include/linux" \
+                -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+                -DGGML_NATIVE=OFF -DCMAKE_C_FLAGS="-march=armv8.2-a+dotprod" -DCMAKE_CXX_FLAGS="-march=armv8.2-a+dotprod" \
+                -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
+              cmake --build build --config Release -j4 --target voicewhisper
+              cp build/libvoicewhisper.so "$OUT/" ;;
+            windows)
+              JW=$(cygpath -m "$J")
+              cmake -S "$SRC" -B build -A x64 -DWHISPER_DIR="$(cygpath -m "$W")" -DJNI_DIRS="$JW/include;$JW/include/win32" \
+                -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+              cmake --build build --config Release -j4 --target voicewhisper
+              cp build/Release/voicewhisper.dll "$OUT/" ;;
+            mac)
+              cmake -S "$SRC" -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_DIR="$W" -DJNI_DIRS="$J/include;$J/include/darwin" \
+                -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_OSX_ARCHITECTURES=arm64
+              cmake --build build --config Release -j4 --target voicewhisper
+              cp build/libvoicewhisper.dylib "$OUT/" ;;
+          esac
+          ls -l "$OUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-${{ matrix.name }}
+          path: out/
+
+  commit:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: natives-*
+          merge-multiple: true
+          path: voicetext/natives
+      - name: Commit prebuilt libraries
+        run: |
+          find voicetext/natives -type f | xargs ls -l
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -f voicetext/natives
+          git commit -m "prebuilt whisper natives" || exit 0
+          git pull --rebase origin main && git push origin HEAD:main

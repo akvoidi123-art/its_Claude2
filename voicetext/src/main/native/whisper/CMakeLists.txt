@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.18)
+project(voicewhisper C CXX)
+
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_METAL OFF CACHE BOOL "" FORCE)
+set(GGML_CUDA OFF CACHE BOOL "" FORCE)
+set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(${WHISPER_DIR} whisper_build EXCLUDE_FROM_ALL)
+
+add_library(voicewhisper SHARED whisperjni.c)
+target_include_directories(voicewhisper PRIVATE ${JNI_DIRS} ${WHISPER_DIR}/include ${WHISPER_DIR}/ggml/include)
+target_link_libraries(voicewhisper PRIVATE whisper)
+set_target_properties(voicewhisper PROPERTIES LINKER_LANGUAGE CXX)
+if(NOT MSVC AND NOT APPLE)
+  target_link_options(voicewhisper PRIVATE -static-libstdc++ -static-libgcc)
+endif()
