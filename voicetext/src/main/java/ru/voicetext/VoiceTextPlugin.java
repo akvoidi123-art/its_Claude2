@@ -24,7 +24,20 @@ public final class VoiceTextPlugin implements VoicechatPlugin {
         reg.registerEvent(ClientSoundEvent.class, this::onOwnVoice);
     }
 
+    static final java.util.concurrent.atomic.AtomicInteger EVENTS = new java.util.concurrent.atomic.AtomicInteger(), FAR = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastKind = "нет", lastErr = "нет";
+
     private void onReceive(ClientReceiveSoundEvent e) {
+        try {
+            handle(e);
+        } catch (Throwable t) {
+            lastErr = String.valueOf(t);
+        }
+    }
+
+    private void handle(ClientReceiveSoundEvent e) {
+        EVENTS.incrementAndGet();
+        lastKind = e.getClass().getSimpleName();
         Config cfg = Config.get();
         if (!cfg.enabled || !cfg.recognize) return;
         UUID id = e.getId();
@@ -40,7 +53,7 @@ public final class VoiceTextPlugin implements VoicechatPlugin {
         if (level != null && mc.player != null) {
             Player p = level.getPlayerByUUID(id);
             if (p != null) {
-                if (p.distanceTo(mc.player) > cfg.hearRadius) return;
+                if (p.distanceTo(mc.player) > cfg.hearRadius) { FAR.incrementAndGet(); return; }
                 name = p.getName().getString();
             }
         }

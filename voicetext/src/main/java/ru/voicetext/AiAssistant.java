@@ -41,6 +41,22 @@ final class AiAssistant {
         });
     }
 
+    /** moment before which the free service will not answer again */
+    private static volatile long nextAllowed;
+
+    /** waits with a live countdown above the hotbar */
+    private static void countdown(long untilMs) throws InterruptedException {
+        long left;
+        boolean told = false;
+        while ((left = untilMs - System.currentTimeMillis()) > 0) {
+            int sec = (int) ((left + 999) / 1000);
+            if (!told) { chat("Подождите " + sec + " с до следующего вопроса — отправлю автоматически."); told = true; }
+            Minecraft mc = Minecraft.getInstance();
+            mc.execute(() -> mc.gui.setOverlayMessage(Component.literal("ИИ: подождите " + sec + " с до следующего вопроса"), false));
+            Thread.sleep(Math.min(1000, left));
+        }
+    }
+
     static boolean isListening() { return listening; }
 
     /** the AI key: starts listening, or stops and sends the question */
@@ -103,16 +119,17 @@ final class AiAssistant {
         Thread t = new Thread(() -> {
             try {
                 String answer = null;
+                countdown(nextAllowed);
                 for (int attempt = 0; attempt < 3; attempt++) {
                     try {
                         answer = request(cfg, question);
                         break;
                     } catch (RateLimit rl) {                    // free service: one reply per ~45 s, wait and ask again
                         if (attempt == 2) throw new IllegalStateException(rl.getMessage());
-                        chat("Бесплатный сервис отвечает не чаще раза в минуту. Подожду " + rl.seconds + " с и повторю.");
-                        Thread.sleep(rl.seconds * 1000L);
+                        countdown(System.currentTimeMillis() + rl.seconds * 1000L);
                     }
                 }
+                if (cfg.aiKey == null || cfg.aiKey.isBlank()) nextAllowed = System.currentTimeMillis() + 46000L;
                 if (answer == null || answer.isBlank()) { chat("ИИ вернул пустой ответ."); return; }
                 answer = answer.replaceAll("[*_`#]", "").replaceAll("\\s+", " ").trim();
                 if (answer.length() > 260) answer = answer.substring(0, 257) + "...";

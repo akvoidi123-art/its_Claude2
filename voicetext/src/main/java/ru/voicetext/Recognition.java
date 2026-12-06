@@ -236,13 +236,13 @@ public final class Recognition {
     /** called from the voice chat thread for every frame of someone's voice (48 kHz, mono, 16 bit) */
     public static void feed(UUID speaker, String name, short[] pcm48k, boolean own) {
         FRAMES_IN.incrementAndGet();
-        if (Config.get().engine == Config.EngineChoice.WHISPER) { WhisperRecognition.feed(speaker, name, pcm48k, own); return; }
         if (!own) {
             FRAMES_OTHERS.incrementAndGet();
-            int peak = 0;
-            if (pcm48k != null) for (short v : pcm48k) peak = Math.max(peak, Math.abs((int) v));
-            lastOtherPeak = peak;
+            int pk = 0;
+            if (pcm48k != null) for (short v : pcm48k) pk = Math.max(pk, Math.abs((int) v));
+            lastOtherPeak = pk;
         }
+        if (Config.get().engine == Config.EngineChoice.WHISPER) { WhisperRecognition.feed(speaker, name, pcm48k, own); return; }
         if (!Config.get().recognize || pcm48k == null || pcm48k.length < 6) return;
         if (model == null) { ensureModel(); return; }
         if (PENDING.get() > MAX_QUEUE) return;
@@ -367,7 +367,7 @@ public final class Recognition {
 
     /** a sentence that ended in silence is only finished when the next frame (or the idle check) comes, so poke it */
     public static String status() {
-        if (Config.get().engine == Config.EngineChoice.WHISPER) return WhisperRecognition.status() + " | кадров от других игроков: " + FRAMES_OTHERS.get() + ", громкость последнего " + lastOtherPeak + " из 32767";
+        if (Config.get().engine == Config.EngineChoice.WHISPER) return WhisperRecognition.status() + " | событий приёма звука: " + VoiceTextPlugin.EVENTS.get() + " (" + VoiceTextPlugin.lastKind + "), отброшено по расстоянию: " + VoiceTextPlugin.FAR.get() + ", ошибка: " + VoiceTextPlugin.lastErr + " | кадров от других игроков: " + FRAMES_OTHERS.get() + ", громкость последнего " + lastOtherPeak + " из 32767";
         return "модель: " + (model != null ? "загружена" : loading ? "загружается" : failed ? "ошибка" : "не запускалась")
                 + "; кадров голоса получено: " + FRAMES_IN.get() + " (от других игроков: " + FRAMES_OTHERS.get() + ", громкость последнего кадра " + lastOtherPeak + " из 32767)" + ", обработано: " + FRAMES_DONE.get()
                 + "; фраз распознано: " + PHRASES.get() + "; последняя ошибка: " + lastError + "; последний текст: " + lastHeard;
