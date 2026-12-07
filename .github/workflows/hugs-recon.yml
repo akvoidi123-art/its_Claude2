@@ -24,6 +24,4 @@ jobs:
           echo "$J"; test -n "$J" || { find / -name "*sources*.jar" 2>/dev/null | head -20; exit 1; }
           S=$(echo "$J" | head -1)
           mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$S"
-          for c in AvatarRenderer PlayerModel HumanoidModel AvatarRenderState HumanoidRenderState ModelPart; do
-            f=$(find . -name "$c.java" | head -1); echo "=== $f"; test -n "$f" && grep -nE "^\s*(public|protected|private|static|final|abstract|class|interface)|extends|implements" "$f" | head -90
-          done
+          f=$(find . -name ItemInHandRenderer.java | head -1); echo "=== $f"; grep -n "" "$f" | sed -n '1,400p'
