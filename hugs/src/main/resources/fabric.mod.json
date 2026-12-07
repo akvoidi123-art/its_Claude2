@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "hugs",
+  "version": "${version}",
+  "name": "Hugs",
+  "description": "Hugs, pats and other animations between players. Created by Akvoidi & Claude",
+  "authors": ["Akvoidi", "Claude"],
+  "environment": "client",
+  "entrypoints": { "client": ["ru.hugs.HugsClient"] },
+  "depends": { "minecraft": ">=26.1", "java": ">=25", "fabric-api": "*" }
+}

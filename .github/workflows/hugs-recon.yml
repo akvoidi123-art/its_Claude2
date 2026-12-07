@@ -1,0 +1,29 @@
+name: hugs-recon
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hugs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: ./gradlew genSources --no-daemon
+      - name: Dump
+        run: |
+          J=$(find ~/.gradle -name '*sources.jar' -path '*minecraft*' | head -3)
+          echo "$J"
+          S=$(echo "$J" | head -1)
+          mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$S"
+          for c in AvatarRenderer PlayerModel HumanoidModel AvatarRenderState HumanoidRenderState ModelPart; do
+            f=$(find . -name "$c.java" | head -1); echo "=== $f"; test -n "$f" && grep -nE "^\s*(public|protected|private|static|final|abstract|class|interface)|extends|implements" "$f" | head -90
+          done
