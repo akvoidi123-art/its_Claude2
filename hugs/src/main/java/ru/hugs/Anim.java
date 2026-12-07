@@ -21,8 +21,8 @@ public final class Anim {
     }
 
     public static void start(PlayPayload p) {
-        ACTIVE.put(p.actor(), new Anim(p.action(), true, p.ticks()));
         ACTIVE.put(p.target(), new Anim(p.action(), false, p.ticks()));
+        ACTIVE.put(p.actor(), new Anim(p.action(), true, p.ticks()));   // if both are the same player, the actor part wins
     }
 
     /** the running animation of this player, or null */

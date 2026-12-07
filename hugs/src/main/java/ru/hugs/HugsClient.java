@@ -35,6 +35,27 @@ public final class HugsClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
-                dispatcher.register(ClientCommands.literal("hugsmenu").executes(ctx -> { openMenu = true; return 1; })));
+                {
+                    dispatcher.register(ClientCommands.literal("hugsmenu").executes(ctx -> { openMenu = true; return 1; }));
+                    // test without a server plugin: plays the animation on you (and on the nearest player, if there is one)
+                    var test = ClientCommands.literal("hugstest");
+                    String[] names = {"pat", "hug", "highfive"};
+                    for (int i = 0; i < names.length; i++) {
+                        final int act = i;
+                        test.then(ClientCommands.literal(names[i]).executes(ctx -> {
+                            var mc = net.minecraft.client.Minecraft.getInstance();
+                            if (mc.player == null || mc.level == null) return 0;
+                            java.util.UUID other = mc.player.getUUID();
+                            double best = 16;
+                            for (var p : mc.level.players())
+                                if (p != mc.player && p.distanceTo(mc.player) < best) { best = p.distanceTo(mc.player); other = p.getUUID(); }
+                            Anim.start(new PlayPayload(act, mc.player.getUUID(), other, 80));
+                            mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                                    "[Hugs] Тест: " + names[act] + ". Переключись на вид сзади или спереди (F5), чтобы увидеть себя."));
+                            return 1;
+                        }));
+                    }
+                    dispatcher.register(test);
+                });
     }
 }
