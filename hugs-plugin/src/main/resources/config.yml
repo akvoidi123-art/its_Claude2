@@ -1,0 +1,8 @@
+# how close the players must be (blocks)
+max-distance: 4.0
+# seconds the other player has to accept
+request-seconds: 30
+# seconds before the same player may ask again
+cooldown-seconds: 8
+# players within this many blocks receive the animation
+broadcast-radius: 64

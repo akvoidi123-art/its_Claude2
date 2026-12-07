@@ -3,9 +3,10 @@
   "id": "hugs",
   "version": "${version}",
   "name": "Hugs",
-  "description": "Hugs, pats and other animations between players. Created by Akvoidi & Claude",
+  "description": "Pats, hugs and high fives between players with real animations. Needs the Hugs plugin on the server. Created by Akvoidi & Claude",
   "authors": ["Akvoidi", "Claude"],
   "environment": "client",
   "entrypoints": { "client": ["ru.hugs.HugsClient"] },
+  "mixins": ["hugs.mixins.json"],
   "depends": { "minecraft": ">=26.1", "java": ">=25", "fabric-api": "*" }
 }

@@ -1,0 +1,19 @@
+name: Hugs
+main: ru.hugs.plugin.HugsPlugin
+version: 1.0.0
+api-version: '1.21'
+authors: [Akvoidi, Claude]
+description: Pats, hugs and high fives between players. Animations are drawn by the Hugs client mod.
+commands:
+  pat:
+    description: Pat a player on the head
+    usage: /pat <player>
+  hug:
+    description: Hug a player
+    usage: /hug <player>
+  highfive:
+    description: Give a player a high five
+    usage: /highfive <player>
+  hugs:
+    description: Accept or decline a request
+    usage: /hugs <accept|deny>

@@ -1,0 +1,39 @@
+name: hugs
+on:
+  push:
+    paths: ['hugs/**', 'hugs-plugin/**', '.github/workflows/hugs.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the server plugin (Java 21)
+        working-directory: hugs-plugin
+        run: |
+          chmod +x gradlew
+          JAVA_HOME=$JAVA_HOME_21_X64 ./gradlew build --no-daemon
+      - name: Build the client mod (Java 25)
+        working-directory: hugs
+        run: |
+          chmod +x gradlew
+          JAVA_HOME=$JAVA_HOME_25_X64 ./gradlew build --no-daemon
+      - name: Publish to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          P=$(ls hugs-plugin/build/libs/hugs-plugin*.jar | grep -v sources | head -1)
+          M=$(ls hugs/build/libs/hugs-*.jar | grep -v -e sources -e dev | head -1)
+          cp "$P" out/hugs-plugin.jar; cp "$M" out/hugs.jar
+          gh release view hugs-latest >/dev/null 2>&1 || gh release create hugs-latest --title "Hugs latest" --notes "Latest build: hugs.jar (client mod), hugs-plugin.jar (server plugin)" 
+          gh release upload hugs-latest out/hugs.jar out/hugs-plugin.jar --clobber
