@@ -24,6 +24,5 @@ jobs:
           echo "$J"; test -n "$J" || { find / -name "*sources*.jar" 2>/dev/null | head -20; exit 1; }
           S=$(echo "$J" | head -1)
           mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$S"
-          f=$(find . -name AvatarRenderer.java | head -1); sed -n '236,270p' "$f"
-          f=$(find . -name PlayerModel.java | head -1); sed -n '35,92p' "$f"
-          f=$(find . -name HumanoidModel.java | head -1); sed -n '93,118p' "$f"
+          f=$(find . -name ItemInHandRenderer.java | head -1); echo "@@@ IIHR"; sed -n '395,520p' "$f"; grep -n "renderArmWithItem" -A12 "$f" | grep -n "private void renderArmWithItem" -A12
+          g=$(find . -name GameRenderer.java | head -1); echo "@@@ GR"; grep -n "getFeatureRenderDispatcher\|FeatureRenderDispatcher " "$g"
