@@ -20,8 +20,8 @@ jobs:
       - run: ./gradlew genSources --no-daemon
       - name: Dump
         run: |
-          J=$(find ~/.gradle -name '*sources.jar' -path '*minecraft*' | head -3)
-          echo "$J"
+          J=$(find ~/.gradle $GITHUB_WORKSPACE/hugs/.gradle -name '*sources*.jar' 2>/dev/null | grep -i minecraft | head -5)
+          echo "$J"; test -n "$J" || { find / -name "*sources*.jar" 2>/dev/null | head -20; exit 1; }
           S=$(echo "$J" | head -1)
           mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$S"
           for c in AvatarRenderer PlayerModel HumanoidModel AvatarRenderState HumanoidRenderState ModelPart; do
