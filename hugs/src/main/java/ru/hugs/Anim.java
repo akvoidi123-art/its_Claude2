@@ -25,6 +25,14 @@ public final class Anim {
         ACTIVE.put(p.actor(), new Anim(p.action(), true, p.ticks()));   // if both are the same player, the actor part wins
     }
 
+    /** plays the animation on yourself: your hands in first person and your model in third person */
+    public static void playSelf(int action) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) return;
+        int ticks = action == HIGHFIVE ? 60 : 80;
+        start(new PlayPayload(action, mc.player.getUUID(), mc.player.getUUID(), ticks));
+    }
+
     /** the running animation of this player, or null */
     public static Anim of(UUID id) {
         Anim a = ACTIVE.get(id);

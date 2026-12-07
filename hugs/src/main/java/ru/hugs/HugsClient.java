@@ -45,13 +45,7 @@ public final class HugsClient implements ClientModInitializer {
                         test.then(ClientCommands.literal(names[i]).executes(ctx -> {
                             var mc = net.minecraft.client.Minecraft.getInstance();
                             if (mc.player == null || mc.level == null) return 0;
-                            java.util.UUID other = mc.player.getUUID();
-                            double best = 16;
-                            for (var p : mc.level.players())
-                                if (p != mc.player && p.distanceTo(mc.player) < best) { best = p.distanceTo(mc.player); other = p.getUUID(); }
-                            Anim.start(new PlayPayload(act, mc.player.getUUID(), other, 80));
-                            mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                                    "[Hugs] Тест: " + names[act] + ". Переключись на вид сзади или спереди (F5), чтобы увидеть себя."));
+                            Anim.playSelf(act);
                             return 1;
                         }));
                     }

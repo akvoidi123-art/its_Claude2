@@ -3,7 +3,7 @@
   "id": "hugs",
   "version": "${version}",
   "name": "Hugs",
-  "description": "Pats, hugs and high fives between players with real animations. Needs the Hugs plugin on the server. Created by Akvoidi & Claude",
+  "description": "Pats, hugs and high fives in first person (and a third-person pose). Client only. Created by Akvoidi & Claude",
   "authors": ["Akvoidi", "Claude"],
   "environment": "client",
   "entrypoints": { "client": ["ru.hugs.HugsClient"] },
