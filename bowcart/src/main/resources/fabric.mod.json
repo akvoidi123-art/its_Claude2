@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "bowcart",
+  "version": "${version}",
+  "name": "Bow Cart",
+  "description": "One key: rail + TNT minecart + flaming arrow. Created by Akvoidi & Claude",
+  "authors": ["Akvoidi", "Claude"],
+  "environment": "client",
+  "entrypoints": { "client": ["ru.bowcart.BowCartClient"] },
+  "mixins": ["bowcart.mixins.json"],
+  "depends": { "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
+}
