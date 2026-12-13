@@ -1,7 +1,10 @@
 package ru.bowcart;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.loader.api.FabricLoader;
@@ -31,6 +34,8 @@ import java.util.Properties;
 import java.util.function.Predicate;
 
 public class BowCartClient implements ClientModInitializer {
+    private static final int MIN_DELAY = 4;
+    private static final int MAX_DELAY = 60;
     private static boolean drawing;
 
     private KeyMapping key;
@@ -50,6 +55,21 @@ public class BowCartClient implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("bowcart", "main"));
         key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.bowcart.fire", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, category));
         ClientTickEvents.START_CLIENT_TICK.register(this::tick);
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
+                ClientCommandManager.literal("bowcart")
+                        .executes(context -> {
+                            context.getSource().sendFeedback(Component.literal("Задержка выстрела: " + describe()
+                                    + ". Изменить: /bowcart <" + MIN_DELAY + "-" + MAX_DELAY + ">"));
+                            return 1;
+                        })
+                        .then(ClientCommandManager.argument("ticks", IntegerArgumentType.integer(MIN_DELAY, MAX_DELAY))
+                                .executes(context -> {
+                                    drawTicks = IntegerArgumentType.getInteger(context, "ticks");
+                                    boolean saved = saveConfig();
+                                    context.getSource().sendFeedback(Component.literal("Задержка выстрела: " + describe()
+                                            + (saved ? "" : " (не удалось сохранить в файл)")));
+                                    return 1;
+                                }))));
     }
 
     private void tick(Minecraft mc) {
@@ -130,7 +150,7 @@ public class BowCartClient implements ClientModInitializer {
         float[] aim = aim(player, power * 3.0);
         if (aim == null) {
             // цель пока не достать — тянем дольше
-            if (ticks < 20) return;
+            if (ticks < Math.max(drawTicks, 20)) return;
             aim = new float[]{player.getYRot(), player.getXRot()};
         }
 
@@ -194,20 +214,36 @@ public class BowCartClient implements ClientModInitializer {
         player.displayClientMessage(Component.literal(text), true);
     }
 
+    private String describe() {
+        return String.format(java.util.Locale.ROOT, "%d тиков (%.2f сек)", drawTicks, drawTicks / 20.0);
+    }
+
+    private static Path configFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("bowcart.properties");
+    }
+
     private void loadConfig() {
-        Path file = FabricLoader.getInstance().getConfigDir().resolve("bowcart.properties");
-        try {
-            if (Files.exists(file)) {
-                Properties p = new Properties();
-                try (var in = Files.newInputStream(file)) {
-                    p.load(in);
-                }
-                drawTicks = Math.max(4, Math.min(20, Integer.parseInt(p.getProperty("drawTicks", "5").trim())));
-            } else {
-                Files.writeString(file, "# сколько тиков натягивать лук (4-20). Меньше = быстрее, больше = точнее\ndrawTicks=5\n");
-            }
+        Path file = configFile();
+        if (!Files.exists(file)) {
+            saveConfig();
+            return;
+        }
+        try (var in = Files.newInputStream(file)) {
+            Properties p = new Properties();
+            p.load(in);
+            int value = Integer.parseInt(p.getProperty("drawTicks", "5").trim());
+            drawTicks = Math.max(MIN_DELAY, Math.min(MAX_DELAY, value));
         } catch (IOException | NumberFormatException e) {
             drawTicks = 5;
+        }
+    }
+
+    private boolean saveConfig() {
+        try {
+            Files.writeString(configFile(), "# delay before the shot, in ticks (4-60). 20 ticks = 1 sec\ndrawTicks=" + drawTicks + "\n");
+            return true;
+        } catch (IOException e) {
+            return false;
         }
     }
 }
