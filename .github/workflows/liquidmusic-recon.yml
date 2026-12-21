@@ -1,0 +1,44 @@
+name: liquidmusic-recon
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidmusic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: ./gradlew genSources --no-daemon
+      - name: Dump
+        run: |
+          J=$(find ~/.gradle $GITHUB_WORKSPACE/liquidmusic/.gradle -name '*sources*.jar' 2>/dev/null | grep -i minecraft | grep -v fabric-api | head -5)
+          echo "$J"; test -n "$J" || { find / -name "*sources*.jar" 2>/dev/null | head -20; exit 1; }
+          S=$(echo "$J" | head -1)
+          mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$S"
+          show() { f=$(find . -path "*$1.java" | head -1); echo "@@@ $1 ($f)"; grep -nE "$2" "$f" | head -${3:-60}; }
+          show 'gui/GuiGraphics' '^\s+public .*\(' 120
+          show 'gui/screens/Screen' '^\s+(public|protected) .*(render|blur|Blur|keyPressed|mouse|charTyped|onClose|init|isPauseScreen|setFocused|rebuild)' 60
+          show 'renderer/texture/DynamicTexture' '^\s+public ' 20
+          show 'com/mojang/blaze3d/platform/NativeImage' '^\s+public .*(read|setPixel|getPixel|NativeImage\()' 20
+          show 'client/Options' 'getSoundSourceVolume|getSoundSourceOptionInstance' 10
+          show 'client/KeyMapping' '^\s+public ' 40
+          show 'renderer/texture/TextureManager' '^\s+public ' 20
+          show 'gui/Font' '^\s+public .*(width|split|drawInBatch)' 10
+          show 'ai/Mth' 'static .* (lerp|clamp|smoothstep)' 10
+          show 'client/MouseHandler' '^\s+public ' 30
+          show 'gui/screens/ChatScreen' 'ChatScreen\(' 4
+          show 'renderer/RenderPipelines' 'GUI' 20
+      - name: Voice chat API
+        run: |
+          J=$(find ~/.gradle -name 'voicechat-api-*.jar' | head -1); echo $J
+          for c in events.ClientSoundEvent events.ClientReceiveSoundEvent events.ClientVoicechatConnectionEvent events.MicrophoneMuteEvent VoicechatClientApi VoicechatApi events.VoicechatDisableEvent; do echo "@@@ $c"; javap -cp "$J" "de.maxhenkel.voicechat.api.$c" || true; done
+          unzip -l "$J" | awk '{print $4}' | grep -i client | head -40
