@@ -25,20 +25,20 @@ jobs:
           S=$(echo "$J" | head -1)
           mkdir -p /tmp/src && cd /tmp/src && unzip -q -o "$S"
           show() { f=$(find . -path "*$1.java" | head -1); echo "@@@ $1 ($f)"; grep -nE "$2" "$f" | head -${3:-60}; }
-          show 'gui/GuiGraphics' '^\s+public .*\(' 120
-          show 'gui/screens/Screen' '^\s+(public|protected) .*(render|blur|Blur|keyPressed|mouse|charTyped|onClose|init|isPauseScreen|setFocused|rebuild)' 60
-          show 'renderer/texture/DynamicTexture' '^\s+public ' 20
-          show 'com/mojang/blaze3d/platform/NativeImage' '^\s+public .*(read|setPixel|getPixel|NativeImage\()' 20
-          show 'client/Options' 'getSoundSourceVolume|getSoundSourceOptionInstance' 10
-          show 'client/KeyMapping' '^\s+public ' 40
-          show 'renderer/texture/TextureManager' '^\s+public ' 20
-          show 'gui/Font' '^\s+public .*(width|split|drawInBatch)' 10
-          show 'ai/Mth' 'static .* (lerp|clamp|smoothstep)' 10
-          show 'client/MouseHandler' '^\s+public ' 30
-          show 'gui/screens/ChatScreen' 'ChatScreen\(' 4
-          show 'renderer/RenderPipelines' 'GUI' 20
+          sed -n 560,580p net/minecraft/client/gui/GuiGraphics.java
+          sed -n 184,215p net/minecraft/client/gui/GuiGraphics.java
+          cat net/minecraft/client/input/KeyEvent.java | head -30
+          cat net/minecraft/client/input/MouseButtonEvent.java | head -30
+          cat net/minecraft/client/input/CharacterEvent.java | head -30
+          grep -nE "public .*(mouseClicked|mouseReleased|mouseDragged|mouseScrolled|charTyped|keyReleased)" net/minecraft/client/gui/components/events/GuiEventListener.java net/minecraft/client/gui/screens/Screen.java
+          grep -nE "getGuiScaled|getScreenWidth|getWidth\(" com/mojang/blaze3d/platform/Window.java
+          sed -n 1,60p net/minecraft/client/renderer/texture/DynamicTexture.java
+          grep -n "register(" -B2 -A18 net/minecraft/client/renderer/texture/TextureManager.java | sed -n 1,40p
+          grep -rn "Identifier fromNamespaceAndPath\|static Identifier " net/minecraft/resources/Identifier.java | head
+          grep -n "isKeyDown\|class InputConstants" com/mojang/blaze3d/platform/InputConstants.java | head
+          grep -n "public.*getInstance\|getWindow\|public Options options\|public .*Font font\|getSoundManager\|execute(" net/minecraft/client/Minecraft.java | head -20
       - name: Voice chat API
         run: |
-          J=$(find ~/.gradle -name 'voicechat-api-*.jar' | head -1); echo $J
+          curl -sfL --retry 5 -o /tmp/vc.jar https://maven.maxhenkel.de/repository/public/de/maxhenkel/voicechat/voicechat-api/2.6.27/voicechat-api-2.6.27.jar; J=/tmp/vc.jar; ls -l $J
           for c in events.ClientSoundEvent events.ClientReceiveSoundEvent events.ClientVoicechatConnectionEvent events.MicrophoneMuteEvent VoicechatClientApi VoicechatApi events.VoicechatDisableEvent; do echo "@@@ $c"; javap -cp "$J" "de.maxhenkel.voicechat.api.$c" || true; done
-          unzip -l "$J" | awk '{print $4}' | grep -i client | head -40
+          unzip -l "$J" | awk '{print $4}' | grep -v '/$' | head -100
