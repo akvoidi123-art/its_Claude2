@@ -62,7 +62,7 @@ final class Draw {
 
     private static void cornerRow(GuiGraphics g, int x0, int y0, int x1, int y1, int w, int h, float r, int row, int c0, int c1) {
         int col = c0 == c1 ? c0 : lerp(c0, c1, (row + 0.5f) / h);
-        int cr = row < r + 1 && row < h / 2 + 1 && row < Math.ceil(r) ? row : h - 1 - row;
+        int cr = Math.min(row, h - 1 - row);
         float in = inset(r, cr);
         int fl = (int) Math.floor(in);
         int start = fl;

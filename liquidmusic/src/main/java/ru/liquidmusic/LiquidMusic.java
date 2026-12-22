@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
@@ -39,11 +38,7 @@ public class LiquidMusic implements ClientModInitializer {
     private void tick(Minecraft mc) {
         VoiceKeys.tick();
         while (menuKey.consumeClick()) {
-            if (mc.screen == null) {
-                // temporary until the menu is written: toggle playback
-                AudioEngine.I.toggle();
-                if (mc.player != null) mc.player.displayClientMessage(Component.literal("Liquid_music: " + (AudioEngine.I.isPlaying() ? "play" : "pause")), true);
-            }
+            if (mc.screen == null) mc.setScreen(new PlayerScreen());
         }
         while (quickKey.consumeClick()) {
             if (mc.screen == null) AudioEngine.I.next();
