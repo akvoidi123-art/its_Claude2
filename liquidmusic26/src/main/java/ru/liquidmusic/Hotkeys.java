@@ -32,8 +32,22 @@ final class Hotkeys {
         return alt;
     }
 
+    private static java.lang.reflect.Method isKeyDown;
+
     private static boolean down(Minecraft mc, int key) {
-        return InputConstants.isKeyDown(mc.getWindow(), key);
+        try {
+            if (isKeyDown == null) {
+                for (java.lang.reflect.Method m : InputConstants.class.getMethods()) {
+                    if (m.getName().equals("isKeyDown")) { isKeyDown = m; break; }
+                }
+            }
+            // 26.1 and 26.2 ask for the window too, 26.3 only for the key
+            return (boolean) (isKeyDown.getParameterCount() == 2
+                    ? isKeyDown.invoke(null, mc.getWindow(), key)
+                    : isKeyDown.invoke(null, key));
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
     }
 
     static void play(int digit) {
