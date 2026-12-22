@@ -10,6 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { mc: '26.1.2', api: '0.155.5+26.1.2' }
           - { mc: '26.2', api: '0.161.2+26.2' }
           - { mc: '26.3', api: '0.170.0+26.3' }
     steps:
@@ -27,12 +28,10 @@ jobs:
           ./gradlew compileJava --no-daemon -q -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }} >/dev/null 2>&1
           J=$(find ~/.gradle .gradle -name '*.jar' -path "*${{ matrix.mc }}*" | while read f; do unzip -l "$f" 2>/dev/null | grep -q 'net/minecraft/client/Minecraft.class' && echo "$f"; done | head -1)
           echo "JAR=$J"
-          p() { echo "@@@ $1"; javap -cp "$J" $2 "$1" | grep -E "${3:-.}" | head -${4:-60}; }
-          p net.minecraft.client.Minecraft "" "screen|Screen|gui;| gui$"
-          p net.minecraft.client.gui.Gui "" "screen|Screen"
-          p com.mojang.blaze3d.platform.InputConstants -constants "KEY_(ESCAPE|BACKSPACE|RETURN|NUMPADENTER|DOWN|UP)|UNKNOWN|class|isKeyDown" 30
-          p 'com.mojang.blaze3d.platform.InputConstants$Type' "" . 20
-          p net.minecraft.client.KeyMapping "" "public net.minecraft.client.KeyMapping\(|matches"
-          p 'net.minecraft.util.Util$OS' "" "open"
-          p net.minecraft.client.input.KeyEvent "" "isEscape|isConfirmation|isDown|isUp|public int" 20
-          p net.minecraft.client.input.InputWithModifiers "" "default" 30
+          unzip -l "$J" | awk '{print $4}' | grep -iE "textinput|ime[A-Z]|preedit" | head -20
+          p() { echo "@@@ $1"; javap -p -cp "$J" "$1" | grep -E "${2:-.}" | head -40; }
+          p net.minecraft.client.Minecraft "TextInput|textInput"
+          p com.mojang.blaze3d.platform.TextInputManager
+          p net.minecraft.client.gui.components.EditBox "setFocused|TextInput|textInput|IME|preedit"
+          javap -p -c -cp "$J" net.minecraft.client.gui.components.EditBox | grep -A14 "public void setFocused(boolean);" | head -30
+          javap -p -c -cp "$J" net.minecraft.client.KeyboardHandler | grep -iE "charTyped\(|textinput" | head
