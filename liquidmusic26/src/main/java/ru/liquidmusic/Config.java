@@ -23,7 +23,8 @@ public final class Config {
     public float menuScale = 1.0f;
     public float opacity = 0.55f;
     public int accent = 0x7CC4FF;
-    public boolean blur = true;
+    public boolean blur = false;
+    public int revision = 0;
     public float corner = 14f;
     public float animSpeed = 1.0f;
     public boolean grid = false;
@@ -64,6 +65,7 @@ public final class Config {
         if (c.playlists == null) c.playlists = new LinkedHashMap<>();
         c.menuScale = Math.max(0.5f, Math.min(1.8f, c.menuScale));
         c.opacity = Math.max(0.1f, Math.min(1f, c.opacity));
+        if (c.revision < 3) { c.blur = false; c.revision = 3; }
         instance = c;
     }
 

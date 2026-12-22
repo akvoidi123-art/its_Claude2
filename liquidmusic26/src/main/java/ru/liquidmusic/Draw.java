@@ -1,10 +1,16 @@
 package ru.liquidmusic;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
+
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Drawing helpers: anti-aliased rounded rectangles, glass panels and the little icons (all made of rectangles). */
@@ -61,83 +67,94 @@ final class Draw {
         return r - (float) Math.sqrt(Math.max(0, r * r - dy * dy));
     }
 
-    /** filled rounded rectangle with a vertical gradient from c0 (top) to c1 (bottom) */
-    static void rrect(GuiGraphicsExtractor g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
-        hi(g, k -> rrectRaw(g, fx * k, fy * k, fw * k, fh * k, fr * k, c0, c1));
+    private static final Map<String, Identifier> CACHE = new HashMap<>();
+
+    private interface Coverage { boolean inside(float x, float y); }
+
+    /** a white texture whose alpha is the (anti-aliased) shape; made once and kept */
+    private static Identifier texture(String key, int size, int samples, Coverage shape) {
+        Identifier id = CACHE.get(key);
+        if (id != null) return id;
+        NativeImage img = new NativeImage(size, size, false);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                int n = 0;
+                for (int i = 0; i < samples; i++)
+                    for (int j = 0; j < samples; j++)
+                        if (shape.inside(x + (i + 0.5f) / samples, y + (j + 0.5f) / samples)) n++;
+                img.setPixel(x, y, ((255 * n / (samples * samples)) << 24) | 0xFFFFFF);
+            }
+        }
+        id = Identifier.fromNamespaceAndPath("liquid_music", "gen/" + key);
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "liquid_music shape", img));
+        CACHE.put(key, id);
+        return id;
     }
 
-    private static void rrectRaw(GuiGraphicsExtractor g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
-        int x0 = Math.round(fx), y0 = Math.round(fy), x1 = Math.round(fx + fw), y1 = Math.round(fy + fh);
-        int w = x1 - x0, h = y1 - y0;
-        if (w <= 0 || h <= 0 || ((c0 >>> 24) == 0 && (c1 >>> 24) == 0)) return;
-        float r = Math.min(fr, Math.min(w, h) / 2f);
-        int ri = (int) Math.ceil(r);
-        for (int row = 0; row < Math.min(ri, h); row++) {
-            cornerRow(g, x0, y0, x1, y1, w, h, r, row, c0, c1);
-            if (h - 1 - row != row) cornerRow(g, x0, y0, x1, y1, w, h, r, h - 1 - row, c0, c1);
+    /** the four rounded corners, sliced into a few bands when the colour changes with height */
+    private static void corners(GuiGraphicsExtractor g, Identifier tex, int x0, int y0, int x1, int y1, int r, int c0, int c1) {
+        int h = y1 - y0, bands = c0 == c1 ? 1 : Math.min(r, 6);
+        for (int i = 0; i < bands; i++) {
+            int a = r * i / bands, b = r * (i + 1) / bands;
+            if (b <= a) continue;
+            int top = lerp(c0, c1, (y0 + (a + b) / 2f - y0) / h);
+            int bot = lerp(c0, c1, (h - r + (a + b) / 2f) / h);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x0, y0 + a, 0, a, r, b - a, r, b - a, 2 * r, 2 * r, top);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x1 - r, y0 + a, r, a, r, b - a, r, b - a, 2 * r, 2 * r, top);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x0, y1 - r + a, 0, r + a, r, b - a, r, b - a, 2 * r, 2 * r, bot);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x1 - r, y1 - r + a, r, r + a, r, b - a, r, b - a, 2 * r, 2 * r, bot);
         }
-        int top = ri, bot = h - ri;
-        if (bot > top) {
-            if (c0 == c1) g.fill(x0, y0 + top, x1, y0 + bot, c0);
-            else g.fillGradient(x0, y0 + top, x1, y0 + bot, lerp(c0, c1, (top + 0.5f) / h), lerp(c0, c1, (bot + 0.5f) / h));
-        }
+    }
+
+    private static void area(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int c0, int c1) {
+        if (x1 <= x0 || y1 <= y0) return;
+        if (c0 == c1) g.fill(x0, y0, x1, y1, c0);
+        else g.fillGradient(x0, y0, x1, y1, c0, c1);
+    }
+
+    /** filled rounded rectangle with a vertical gradient from c0 (top) to c1 (bottom) */
+    static void rrect(GuiGraphicsExtractor g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
+        if ((c0 >>> 24) == 0 && (c1 >>> 24) == 0) return;
+        hi(g, k -> {
+            int x0 = Math.round(fx * k), y0 = Math.round(fy * k), x1 = Math.round((fx + fw) * k), y1 = Math.round((fy + fh) * k);
+            int w = x1 - x0, h = y1 - y0;
+            if (w <= 0 || h <= 0) return;
+            int r = Math.min(Math.round(fr * k), Math.min(w, h) / 2);
+            if (r < 1) { area(g, x0, y0, x1, y1, c0, c1); return; }
+            Identifier disc = texture("d" + r, 2 * r, 3, (x, y) -> (x - r) * (x - r) + (y - r) * (y - r) <= (float) r * r);
+            corners(g, disc, x0, y0, x1, y1, r, c0, c1);
+            area(g, x0 + r, y0, x1 - r, y1, c0, c1);
+            int ca = lerp(c0, c1, (float) r / h), cb = lerp(c0, c1, (float) (h - r) / h);
+            area(g, x0, y0 + r, x0 + r, y1 - r, ca, cb);
+            area(g, x1 - r, y0 + r, x1, y1 - r, ca, cb);
+        });
     }
 
     static void rrect(GuiGraphicsExtractor g, float x, float y, float w, float h, float r, int c) {
         rrect(g, x, y, w, h, r, c, c);
     }
 
-    private static void cornerRow(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int w, int h, float r, int row, int c0, int c1) {
-        int col = c0 == c1 ? c0 : lerp(c0, c1, (row + 0.5f) / h);
-        int cr = Math.min(row, h - 1 - row);
-        float in = inset(r, cr);
-        int fl = (int) Math.floor(in);
-        int start = fl;
-        float frac = in - fl;
-        if (frac > 0.02f && fl + 1 < w / 2f) {
-            int pc = mul(col, 1 - frac);
-            g.fill(x0 + fl, y0 + row, x0 + fl + 1, y0 + row + 1, pc);
-            g.fill(x1 - fl - 1, y0 + row, x1 - fl, y0 + row + 1, pc);
-            start = fl + 1;
-        }
-        if (x0 + start < x1 - start) g.fill(x0 + start, y0 + row, x1 - start, y0 + row + 1, col);
-    }
-
-    /** 1px outline of a rounded rectangle, gradient from c0 (top) to c1 (bottom) */
+    /** thin outline of a rounded rectangle, gradient from c0 (top) to c1 (bottom) */
     static void outline(GuiGraphicsExtractor g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
-        hi(g, k -> outlineRaw(g, fx * k, fy * k, fw * k, fh * k, fr * k, c0, c1));
-    }
-
-    private static void outlineRaw(GuiGraphicsExtractor g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
-        for (int i = 0; i < pen; i++) outlineOne(g, fx + i, fy + i, fw - 2 * i, fh - 2 * i, Math.max(1, fr - i), c0, c1);
-    }
-
-    private static void outlineOne(GuiGraphicsExtractor g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
-        int x0 = Math.round(fx), y0 = Math.round(fy), x1 = Math.round(fx + fw), y1 = Math.round(fy + fh);
-        int w = x1 - x0, h = y1 - y0;
-        if (w <= 2 || h <= 2) return;
-        float r = Math.min(fr, Math.min(w, h) / 2f);
-        int ri = (int) Math.ceil(r);
-        for (int i = 0; i < ri; i++) {
-            int a = Math.round(inset(r, i));
-            for (int side = 0; side < 2; side++) {
-                int row = side == 0 ? i : h - 1 - i;
-                int col = lerp(c0, c1, (row + 0.5f) / h);
-                if (i == 0) {
-                    g.fill(x0 + a, y0 + row, x1 - a, y0 + row + 1, col);
-                } else {
-                    int b = Math.max(a + 1, Math.round(1 + inset(Math.max(0, r - 1), i - 1)));
-                    b = Math.min(b, w / 2);
-                    g.fill(x0 + a, y0 + row, x0 + b, y0 + row + 1, col);
-                    g.fill(x1 - b, y0 + row, x1 - a, y0 + row + 1, col);
-                }
-            }
-        }
-        if (h - 2 * ri > 0) {
-            int ca = lerp(c0, c1, (float) ri / h), cb = lerp(c0, c1, (float) (h - ri) / h);
-            g.fillGradient(x0, y0 + ri, x0 + 1, y1 - ri, ca, cb);
-            g.fillGradient(x1 - 1, y0 + ri, x1, y1 - ri, ca, cb);
-        }
+        hi(g, k -> {
+            int x0 = Math.round(fx * k), y0 = Math.round(fy * k), x1 = Math.round((fx + fw) * k), y1 = Math.round((fy + fh) * k);
+            int w = x1 - x0, h = y1 - y0, t = pen;
+            if (w <= 2 * t || h <= 2 * t) return;
+            int r = Math.max(t + 1, Math.min(Math.round(fr * k), Math.min(w, h) / 2));
+            r = Math.min(r, Math.min(w, h) / 2);
+            if (r < 1) return;
+            int rr = r, in = r - t;
+            Identifier ring = texture("r" + r + "_" + t, 2 * r, 3, (x, y) -> {
+                float d = (x - rr) * (x - rr) + (y - rr) * (y - rr);
+                return d <= (float) rr * rr && d >= (float) in * in;
+            });
+            corners(g, ring, x0, y0, x1, y1, r, c0, c1);
+            area(g, x0 + r, y0, x1 - r, y0 + t, c0, c0);
+            area(g, x0 + r, y1 - t, x1 - r, y1, c1, c1);
+            int ca = lerp(c0, c1, (float) r / h), cb = lerp(c0, c1, (float) (h - r) / h);
+            area(g, x0, y0 + r, x0 + t, y1 - r, ca, cb);
+            area(g, x1 - t, y0 + r, x1, y1 - r, ca, cb);
+        });
     }
 
     // ---------------------------------------------------------------- text
@@ -173,220 +190,115 @@ final class Draw {
 
     // ---------------------------------------------------------------- icons (cx, cy is the centre, s the size)
 
-    static void tri(GuiGraphicsExtractor g, float x, float cy, float w, float h, boolean right, int col) {
-        int hh = Math.max(2, Math.round(h));
-        int y0 = Math.round(cy - hh / 2f);
-        for (int i = 0; i < hh; i++) {
-            float t = 1f - Math.abs((i + 0.5f) - hh / 2f) / (hh / 2f);
-            int len = Math.max(1, Math.round(w * t));
-            int xs = Math.round(x);
-            if (right) g.fill(xs, y0 + i, xs + len, y0 + i + 1, col);
-            else g.fill(Math.round(x + w) - len, y0 + i, Math.round(x + w), y0 + i + 1, col);
-        }
+    private static boolean box(float x, float y, float cx, float cy, float w, float h, float r) {
+        float dx = Math.max(Math.abs(x - cx) - (w / 2 - r), 0), dy = Math.max(Math.abs(y - cy) - (h / 2 - r), 0);
+        return dx * dx + dy * dy <= r * r && Math.abs(x - cx) <= w / 2 && Math.abs(y - cy) <= h / 2;
+    }
+
+    private static boolean seg(float x, float y, float ax, float ay, float bx, float by, float half) {
+        float vx = bx - ax, vy = by - ay;
+        float t = clamp(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy), 0, 1);
+        float dx = x - ax - vx * t, dy = y - ay - vy * t;
+        return dx * dx + dy * dy <= half * half;
+    }
+
+    /** triangle with a vertical base at baseX and its tip at tipX */
+    private static boolean wedge(float x, float y, float baseX, float tipX, float cy, float h) {
+        float t = (x - baseX) / (tipX - baseX);
+        return t >= 0 && t <= 1 && Math.abs(y - cy) <= h / 2 * (1 - t);
+    }
+
+    private static void glyph(GuiGraphicsExtractor g, String name, float cx, float cy, float s, int col, Coverage shape) {
+        hi(g, k -> {
+            int px = Math.max(8, Math.round(s * k));
+            int size = Math.round(px * 1.2f);
+            Identifier id = texture(name + px, size, 4, (x, y) -> shape.inside((x - size / 2f) / px, (y - size / 2f) / px));
+            g.blit(RenderPipelines.GUI_TEXTURED, id, Math.round(cx * k - size / 2f), Math.round(cy * k - size / 2f), 0, 0, size, size, size, size, size, size, col);
+        });
     }
 
     static void play(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> playRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void playRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        tri(g, cx - s * 0.32f, cy, s * 0.8f, s, true, col);
+        glyph(g, "play", cx, cy, s, col, (x, y) -> wedge(x, y, -0.3f, 0.48f, 0, 0.98f));
     }
 
     static void pause(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> pauseRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void pauseRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float bw = Math.max(2, s * 0.28f), h = s * 0.95f, gap = Math.max(2, s * 0.22f);
-        rrect(g, cx - gap / 2f - bw, cy - h / 2f, bw, h, bw / 2f, col);
-        rrect(g, cx + gap / 2f, cy - h / 2f, bw, h, bw / 2f, col);
+        glyph(g, "pause", cx, cy, s, col, (x, y) -> box(x, y, -0.25f, 0, 0.28f, 0.95f, 0.12f) || box(x, y, 0.25f, 0, 0.28f, 0.95f, 0.12f));
     }
 
     static void next(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> nextRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void nextRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        tri(g, cx - s * 0.46f, cy, s * 0.7f, s * 0.9f, true, col);
-        g.fill(Math.round(cx + s * 0.28f), Math.round(cy - s * 0.45f), Math.round(cx + s * 0.28f) + Math.max(2, Math.round(s * 0.18f)), Math.round(cy + s * 0.45f), col);
+        glyph(g, "next", cx, cy, s, col, (x, y) -> wedge(x, y, -0.46f, 0.24f, 0, 0.9f) || box(x, y, 0.37f, 0, 0.18f, 0.9f, 0.07f));
     }
 
     static void prev(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> prevRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void prevRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        tri(g, cx - s * 0.24f, cy, s * 0.7f, s * 0.9f, false, col);
-        int bw = Math.max(2, Math.round(s * 0.18f));
-        g.fill(Math.round(cx - s * 0.28f) - bw, Math.round(cy - s * 0.45f), Math.round(cx - s * 0.28f), Math.round(cy + s * 0.45f), col);
+        glyph(g, "prev", cx, cy, s, col, (x, y) -> wedge(x, y, 0.46f, -0.24f, 0, 0.9f) || box(x, y, -0.37f, 0, 0.18f, 0.9f, 0.07f));
     }
 
     static void gear(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> gearRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void gearRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float R = s * 0.34f, r = s * 0.16f;
-        int icx = Math.round(cx), icy = Math.round(cy);
-        int ri = (int) Math.ceil(R);
-        for (int dy = -ri; dy <= ri; dy++) {
-            float yy = dy + 0.5f;
-            if (Math.abs(yy) > R) continue;
-            int ox = Math.round((float) Math.sqrt(R * R - yy * yy));
-            int ix = Math.abs(yy) < r ? Math.round((float) Math.sqrt(r * r - yy * yy)) : 0;
-            if (ix == 0) g.fill(icx - ox, icy + dy, icx + ox, icy + dy + 1, col);
-            else {
-                g.fill(icx - ox, icy + dy, icx - ix, icy + dy + 1, col);
-                g.fill(icx + ix, icy + dy, icx + ox, icy + dy + 1, col);
-            }
-        }
-        int t = Math.max(2, Math.round(s * 0.2f));
-        float d = R + s * 0.08f;
-        for (int k = 0; k < 8; k++) {
-            double a = k * Math.PI / 4;
-            int tx = icx + (int) Math.round(Math.cos(a) * d) - t / 2, ty = icy + (int) Math.round(Math.sin(a) * d) - t / 2;
-            g.fill(tx, ty, tx + t, ty + t, col);
-        }
+        glyph(g, "gear", cx, cy, s, col, (x, y) -> {
+            float d = (float) Math.sqrt(x * x + y * y);
+            if (d >= 0.15f && d <= 0.35f) return true;
+            double step = Math.PI / 4, a = Math.atan2(y, x);
+            double off = a - Math.round(a / step) * step;
+            return d > 0.3f && d < 0.5f && Math.abs(Math.sin(off) * d) < 0.09f;
+        });
     }
 
     static void grid(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> gridRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void gridRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float q = s * 0.4f, gap = s * 0.12f;
-        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
-            rrect(g, cx - q - gap / 2f + j * (q + gap), cy - q - gap / 2f + i * (q + gap), q, q, Math.max(1, q * 0.28f), col);
+        glyph(g, "grid", cx, cy, s, col, (x, y) -> box(Math.abs(x), Math.abs(y), 0.26f, 0.26f, 0.4f, 0.4f, 0.11f));
     }
 
     static void list(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> listRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void listRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float h = Math.max(2, s * 0.16f), w = s * 0.9f;
-        for (int i = -1; i <= 1; i++) rrect(g, cx - w / 2f, cy + i * s * 0.3f - h / 2f, w, h, h / 2f, col);
+        glyph(g, "list", cx, cy, s, col, (x, y) -> box(x, y, 0, -0.3f, 0.9f, 0.16f, 0.08f) || box(x, y, 0, 0, 0.9f, 0.16f, 0.08f) || box(x, y, 0, 0.3f, 0.9f, 0.16f, 0.08f));
     }
 
     static void playlist(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> playlistRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void playlistRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float h = Math.max(2, s * 0.15f);
-        for (int i = -1; i <= 1; i++) rrect(g, cx - s * 0.46f, cy + i * s * 0.3f - h / 2f, s * (i == 1 ? 0.4f : 0.7f), h, h / 2f, col);
-        float d = s * 0.3f;
-        rrect(g, cx + s * 0.14f, cy + s * 0.3f - d / 2f, d, d, d / 2f, col);
-        g.fill(Math.round(cx + s * 0.14f + d - 2), Math.round(cy - s * 0.05f), Math.round(cx + s * 0.14f + d), Math.round(cy + s * 0.3f), col);
+        glyph(g, "playlist", cx, cy, s, col, (x, y) -> box(x, y, -0.11f, -0.3f, 0.7f, 0.15f, 0.07f) || box(x, y, -0.11f, 0, 0.7f, 0.15f, 0.07f)
+                || box(x, y, -0.26f, 0.3f, 0.4f, 0.15f, 0.07f) || (x - 0.25f) * (x - 0.25f) + (y - 0.3f) * (y - 0.3f) <= 0.0256f
+                || box(x, y, 0.38f, 0.1f, 0.08f, 0.42f, 0.03f));
     }
 
     static void plus(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> plusRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void plusRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float t = Math.max(2, s * 0.17f);
-        rrect(g, cx - s * 0.4f, cy - t / 2f, s * 0.8f, t, t / 2f, col);
-        rrect(g, cx - t / 2f, cy - s * 0.4f, t, s * 0.8f, t / 2f, col);
-    }
-
-    static void line(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, int col) {
-        hi(g, k -> lineRaw(g, x0 * k, y0 * k, x1 * k, y1 * k, col));
-    }
-
-    private static void lineRaw(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, int col) {
-        int n = (int) Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
-        for (int i = 0; i <= n; i++) {
-            float t = n == 0 ? 0 : (float) i / n;
-            int x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t);
-            g.fill(x, y, x + pen, y + pen, col);
-        }
+        glyph(g, "plus", cx, cy, s, col, (x, y) -> box(x, y, 0, 0, 0.8f, 0.17f, 0.08f) || box(x, y, 0, 0, 0.17f, 0.8f, 0.08f));
     }
 
     static void cross(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> crossRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void crossRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        line(g, cx - s * 0.3f, cy - s * 0.3f, cx + s * 0.3f, cy + s * 0.3f, col);
-        line(g, cx - s * 0.3f, cy + s * 0.3f, cx + s * 0.3f, cy - s * 0.3f, col);
-        line(g, cx - s * 0.3f + 1, cy - s * 0.3f, cx + s * 0.3f + 1, cy + s * 0.3f, col);
-        line(g, cx - s * 0.3f + 1, cy + s * 0.3f, cx + s * 0.3f + 1, cy - s * 0.3f, col);
+        glyph(g, "cross", cx, cy, s, col, (x, y) -> seg(x, y, -0.3f, -0.3f, 0.3f, 0.3f, 0.08f) || seg(x, y, -0.3f, 0.3f, 0.3f, -0.3f, 0.08f));
     }
 
     static void back(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> backRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void backRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        for (int k = 0; k < 2; k++) {
-            line(g, cx + s * 0.18f + k, cy - s * 0.34f, cx - s * 0.2f + k, cy, col);
-            line(g, cx - s * 0.2f + k, cy, cx + s * 0.18f + k, cy + s * 0.34f, col);
-        }
+        glyph(g, "back", cx, cy, s, col, (x, y) -> seg(x, y, 0.16f, -0.34f, -0.18f, 0, 0.08f) || seg(x, y, -0.18f, 0, 0.16f, 0.34f, 0.08f));
     }
 
     static void shuffle(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> shuffleRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void shuffleRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        line(g, cx - s * 0.42f, cy - s * 0.25f, cx + s * 0.3f, cy + s * 0.25f, col);
-        line(g, cx - s * 0.42f, cy + s * 0.25f, cx + s * 0.3f, cy - s * 0.25f, col);
-        tri(g, cx + s * 0.22f, cy + s * 0.25f, s * 0.24f, s * 0.3f, true, col);
-        tri(g, cx + s * 0.22f, cy - s * 0.25f, s * 0.24f, s * 0.3f, true, col);
+        glyph(g, "shuffle", cx, cy, s, col, (x, y) -> seg(x, y, -0.42f, -0.25f, 0.28f, 0.25f, 0.055f) || seg(x, y, -0.42f, 0.25f, 0.28f, -0.25f, 0.055f)
+                || wedge(x, y, 0.22f, 0.48f, 0.25f, 0.32f) || wedge(x, y, 0.22f, 0.48f, -0.25f, 0.32f));
     }
 
     static void repeat(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> repeatRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void repeatRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float w = s * 0.86f, h = s * 0.56f, t = pen;
-        g.fill(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(cx + w / 2 - s * 0.2f), Math.round(cy - h / 2 + t), col);
-        g.fill(Math.round(cx - w / 2), Math.round(cy + h / 2 - t), Math.round(cx + w / 2), Math.round(cy + h / 2), col);
-        g.fill(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(cx - w / 2 + t), Math.round(cy + h / 2), col);
-        g.fill(Math.round(cx + w / 2 - t), Math.round(cy - h / 2 + s * 0.2f), Math.round(cx + w / 2), Math.round(cy + h / 2), col);
-        tri(g, cx + w / 2 - s * 0.32f, cy - h / 2 + s * 0.02f, s * 0.26f, s * 0.34f, true, col);
+        glyph(g, "repeat", cx, cy, s, col, (x, y) -> (box(x, y, 0, 0, 0.88f, 0.6f, 0.16f) && !box(x, y, 0, 0, 0.72f, 0.44f, 0.09f)
+                && !(x > 0.02f && x < 0.3f && y < 0)) || wedge(x, y, 0.06f, 0.34f, -0.26f, 0.36f));
     }
 
     static void mic(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> micRaw(g, cx * k, cy * k, s * k, col));
-    }
-
-    private static void micRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        float bw = s * 0.32f, bh = s * 0.52f;
-        rrect(g, cx - bw / 2, cy - s * 0.46f, bw, bh, bw / 2, col);
-        int y = Math.round(cy + s * 0.12f);
-        g.fill(Math.round(cx - s * 0.3f), Math.round(cy - s * 0.08f), Math.round(cx - s * 0.3f) + pen, y, col);
-        g.fill(Math.round(cx + s * 0.3f) - pen, Math.round(cy - s * 0.08f), Math.round(cx + s * 0.3f), y, col);
-        g.fill(Math.round(cx - s * 0.3f), y, Math.round(cx + s * 0.3f), y + pen, col);
-        g.fill(Math.round(cx) , y, Math.round(cx) + pen, Math.round(cy + s * 0.4f), col);
-        g.fill(Math.round(cx - s * 0.2f), Math.round(cy + s * 0.4f), Math.round(cx + s * 0.2f), Math.round(cy + s * 0.4f) + pen, col);
+        glyph(g, "mic", cx, cy, s, col, (x, y) -> {
+            float d = (float) Math.sqrt(x * x + (y + 0.05f) * (y + 0.05f));
+            return box(x, y, 0, -0.2f, 0.32f, 0.54f, 0.16f) || (y > -0.05f && d > 0.24f && d < 0.32f)
+                    || box(x, y, 0, 0.33f, 0.08f, 0.14f, 0.02f) || box(x, y, 0, 0.42f, 0.42f, 0.08f, 0.04f);
+        });
     }
 
     static void heart(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        hi(g, k -> heartRaw(g, cx * k, cy * k, s * k, col));
+        glyph(g, "heart", cx, cy, s, col, (x, y) -> {
+            float nx = x * 2.3f, ny = -(y - 0.04f) * 2.3f;
+            float a = nx * nx + ny * ny - 1;
+            return a * a * a - nx * nx * ny * ny * ny <= 0;
+        });
     }
 
-    private static void heartRaw(GuiGraphicsExtractor g, float cx, float cy, float s, int col) {
-        int n = Math.max(6, Math.round(s));
-        float half = n / 2f;
-        int x0 = Math.round(cx - half), y0 = Math.round(cy - half);
-        for (int py = 0; py < n; py++) {
-            int start = -1;
-            for (int px = 0; px <= n; px++) {
-                boolean in = false;
-                if (px < n) {
-                    float nx = ((px + 0.5f) - half) / half * 1.15f;
-                    float ny = -((py + 0.5f) - half * 1.05f) / half * 1.15f;
-                    float a = nx * nx + ny * ny - 1;
-                    in = a * a * a - nx * nx * ny * ny * ny <= 0;
-                }
-                if (in && start < 0) start = px;
-                if (!in && start >= 0) { g.fill(x0 + start, y0 + py, x0 + px, y0 + py + 1, col); start = -1; }
-            }
-        }
+    static void line(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, int col) {
+        float mx = (x0 + x1) / 2, my = (y0 + y1) / 2, s = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        float ax = (x0 - mx) / s, ay = (y0 - my) / s;
+        glyph(g, "line" + Math.round(ax * 10) + "_" + Math.round(ay * 10) + "_", mx, my, s, col, (x, y) -> seg(x, y, ax, ay, -ax, -ay, 0.08f));
     }
 
     /** the liquid glass panel background, size w x h at the origin of the current transform */

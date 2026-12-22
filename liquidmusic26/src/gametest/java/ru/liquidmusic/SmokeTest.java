@@ -30,6 +30,20 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.takeScreenshot("list");
         System.out.println("SMOKE tracks=" + Library.tracks().size() + " playing=" + AudioEngine.I.isPlaying()
                 + " pos=" + AudioEngine.I.positionMs() + " speakerBuffers=" + AudioEngine.I.localBuffers() + " " + AudioEngine.I.diagnostics());
+        ctx.runOnClient(mc -> AudioEngine.I.toggle());
+        sleep(1500);
+        ctx.runOnClient(mc -> AudioEngine.I.toggle());
+        sleep(500);
+        for (int round = 1; round <= 2; round++) {
+            Track before = AudioEngine.I.current();
+            long p0 = AudioEngine.I.positionMs(), t0 = System.nanoTime();
+            int b0 = AudioEngine.I.localBuffers();
+            sleep(4000);
+            long played = AudioEngine.I.positionMs() - p0, real = (System.nanoTime() - t0) / 1_000_000;
+            System.out.println("SMOKE after pause " + round + ": played=" + played + " real=" + real + " buffers=" + (AudioEngine.I.localBuffers() - b0));
+            if (AudioEngine.I.current() != before || played < real * 0.8 || played > real * 1.2)
+                throw new AssertionError("wrong speed after pause: " + played + " of " + real);
+        }
         ctx.runOnClient(mc -> Config.get().grid = true);
         ctx.waitTicks(60);
         ctx.takeScreenshot("grid");
@@ -44,5 +58,9 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.takeScreenshot("quick");
         ctx.setScreen(() -> new net.minecraft.client.gui.screens.TitleScreen());
         ctx.waitTicks(20);
+    }
+
+    private static void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException e) { throw new AssertionError(e); }
     }
 }

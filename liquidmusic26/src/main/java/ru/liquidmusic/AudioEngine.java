@@ -245,27 +245,22 @@ public final class AudioEngine {
 
     private void loop() {
         float[] mix = new float[CHUNK * 2];
-        long silentNext = System.nanoTime();
+        final long chunkNs = 20_000_000L, leadNs = 140_000_000L;
+        long due = System.nanoTime();             // when the next chunk is meant to be heard
         while (running) {
             try {
                 if (!active()) {
                     Thread.sleep(25);
-                    silentNext = System.nanoTime();
+                    due = System.nanoTime();
                     continue;
                 }
+                long now = System.nanoTime();
+                if (due < now - 250_000_000L) due = now;       // we stalled: do not rush to catch up
+                if (due > now + leadNs) { Thread.sleep(4); continue; }
+                due += chunkNs;                                // the clock, not the device, sets the pace
                 Config c = Config.get();
                 boolean localOn = c.local && local.usable();
                 boolean voiceOn = c.voice && voiceAlive();
-                if (localOn || voiceOn) {
-                    boolean needLocal = localOn && local.queued() < 6;
-                    boolean needVoice = voiceOn && voiceSize.get() < 6;
-                    if (!needLocal && !needVoice) { Thread.sleep(3); continue; }
-                } else {
-                    long now = System.nanoTime();
-                    if (now < silentNext) { Thread.sleep(2); continue; }
-                    silentNext += 20_000_000L;
-                    if (now - silentNext > 100_000_000L) silentNext = now;
-                }
 
                 Track ended = produce(mix);
                 Stream m = main;
@@ -275,7 +270,7 @@ public final class AudioEngine {
                 }
                 if (ended != null && m != null && m.consumed == 0) error = "MP3 не читается / cannot decode: " + ended.name;
 
-                if (localOn && local.queued() < 10) local.push(mix, c.localVolume * masterVolume());
+                if (localOn) local.push(mix, c.localVolume * masterVolume());
                 if (voiceOn) offerVoice(mix, c.voiceVolume);
                 if (ended != null) {
                     Track n = pickNext(true);
@@ -424,6 +419,7 @@ public final class AudioEngine {
         private int queued;
         private boolean tried, ok;
         private ShortBuffer sb;
+        private final java.util.List<Integer> owned = new ArrayList<>();
 
         volatile int pushed;              // buffers sent to the speakers, for tests
 
@@ -442,7 +438,9 @@ public final class AudioEngine {
                     AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
                     AL10.alSource3f(source, AL10.AL_POSITION, 0, 0, 0);
                     AL10.alSourcef(source, AL10.AL_ROLLOFF_FACTOR, 0);
-                    for (int i = 0; i < 12; i++) free.add(AL10.alGenBuffers());
+                    owned.clear();
+                    for (int i = 0; i < 12; i++) owned.add(AL10.alGenBuffers());
+                    free.addAll(owned);
                     sb = BufferUtils.createShortBuffer(CHUNK * 2);
                     ok = AL10.alGetError() == AL10.AL_NO_ERROR;
                 } catch (Throwable t) {
@@ -469,6 +467,15 @@ public final class AudioEngine {
         void push(float[] mix, float gain) {
             try {
                 reclaim();
+                // a source that ran dry is STOPPED and reports every queued buffer as already played,
+                // so it has to be rewound before new buffers can pile up and playback can start again
+                if (AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) == AL10.AL_STOPPED) {
+                    AL10.alSourceRewind(source);
+                    AL10.alSourcei(source, AL10.AL_BUFFER, 0);
+                    free.clear();
+                    free.addAll(owned);
+                    queued = 0;
+                }
                 if (free.isEmpty()) return;
                 int b = free.poll();
                 sb.clear();

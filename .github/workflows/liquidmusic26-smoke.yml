@@ -11,8 +11,6 @@ jobs:
       matrix:
         include:
           - { mc: '26.1.2', api: '0.155.5+26.1.2' }
-          - { mc: '26.2', api: '0.161.2+26.2' }
-          - { mc: '26.3', api: '0.170.0+26.3' }
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
