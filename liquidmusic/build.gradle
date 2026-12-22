@@ -28,3 +28,16 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+
+// in-game smoke test with screenshots, only for CI: ./gradlew runClientGameTest -Psmoke
+if (project.hasProperty('smoke')) {
+    fabricApi {
+        configureTests {
+            createSourceSet = true
+            modId = 'liquid_music_test'
+            enableGameTests = false
+            enableClientGameTests = true
+            eula = true
+        }
+    }
+}

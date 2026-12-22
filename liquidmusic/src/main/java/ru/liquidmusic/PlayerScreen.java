@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 public final class PlayerScreen extends Screen {
     static final int W = 440, H = 300;
 
-    private enum Page { MAIN, SETTINGS, PLAYLISTS }
+    enum Page { MAIN, SETTINGS, PLAYLISTS }
     private enum Phase { OPENING, IDLE, SWITCH_OUT, SWITCH_IN, CLOSING }
 
     private static final int[] PALETTE = {0x7CC4FF, 0x9B8CFF, 0xFF7AB6, 0xFF9F6B, 0xFFD36B, 0x7BE3A4, 0x5ADBD0, 0xE6EDF7};
@@ -117,7 +117,7 @@ public final class PlayerScreen extends Screen {
         }
     }
 
-    private void goTo(Page pg) {
+    void goTo(Page pg) {
         if (phase != Phase.IDLE || pg == page) return;
         nextPage = pg;
         phase = Phase.SWITCH_OUT;
