@@ -1,0 +1,30 @@
+name: liquidmusic
+on:
+  push:
+    paths: ['liquidmusic/**', '.github/workflows/liquidmusic.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        working-directory: liquidmusic
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+      - name: Publish to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view liquid-music-latest >/dev/null 2>&1 || gh release create liquid-music-latest --title "Liquid Music latest" --notes "Fabric 1.21.11"
+          JAR=$(ls liquidmusic/build/libs/liquid_music-*.jar | grep -v sources | head -1)
+          cp "$JAR" liquidmusic/build/libs/liquid_music-latest.jar
+          gh release upload liquid-music-latest liquidmusic/build/libs/liquid_music-latest.jar --clobber

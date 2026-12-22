@@ -1,0 +1,431 @@
+package ru.liquidmusic;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundSource;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.openal.AL10;
+
+import java.io.IOException;
+import java.nio.ShortBuffer;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Decodes and mixes the music on its own thread. The mix (48 kHz) goes to two places at once:
+ * the player's own speakers through OpenAL, and a queue of 20 ms mono frames for voice chat.
+ */
+public final class AudioEngine {
+    public static final AudioEngine I = new AudioEngine();
+
+    static final int RATE = 48000;
+    static final int CHUNK = 960;                 // 20 ms
+
+    private final Object lock = new Object();
+    private final List<Stream> streams = new ArrayList<>();
+    private Stream main;
+    private volatile Track current;
+    private volatile boolean playing;
+    private volatile List<Track> context = List.of();
+    private final ArrayDeque<Track> history = new ArrayDeque<>();
+    private final Random rnd = new Random();
+    private volatile boolean running;
+    private Thread thread;
+
+    private final ConcurrentLinkedQueue<short[]> voiceQ = new ConcurrentLinkedQueue<>();
+    private final AtomicInteger voiceSize = new AtomicInteger();
+    private volatile long lastVoicePoll;
+    private final Local local = new Local();
+
+    private AudioEngine() { }
+
+    // ------------------------------------------------------------------ public control
+
+    public Track current() { return current; }
+    public boolean isPlaying() { return playing; }
+    public List<Track> context() { return context; }
+
+    public long positionMs() {
+        Stream m = main;
+        return m == null ? 0 : m.baseMs + m.consumed * 1000L / RATE;
+    }
+
+    public long durationMs() {
+        Track t = current;
+        return t == null ? 0 : t.durationMs;
+    }
+
+    public void start() {
+        if (running) return;
+        running = true;
+        thread = new Thread(this::loop, "liquid_music-audio");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    public void stop() {
+        running = false;
+        synchronized (lock) {
+            for (Stream s : streams) s.rd.close();
+            streams.clear();
+            main = null;
+        }
+    }
+
+    /** plays a track; ctx is the list that next/previous walk through */
+    public boolean play(Track t, List<Track> ctx) {
+        return play(t, ctx, 0, true);
+    }
+
+    private boolean play(Track t, List<Track> ctx, long startMs, boolean remember) {
+        if (t == null) return false;
+        Config cfg = Config.get();
+        synchronized (lock) {
+            boolean audible = false;
+            for (Stream s : streams) if (s.gain > 0.05f) audible = true;
+            Stream s;
+            try {
+                s = new Stream(t, startMs);
+            } catch (IOException | RuntimeException e) {
+                LiquidMusic.LOG.warn("Cannot open {}", t.path, e);
+                return false;
+            }
+            float fade = audible ? Math.max(0.05f, cfg.crossfade) : 0.3f;
+            for (Stream o : streams) o.fade(0, Math.max(0.05f, cfg.crossfade));
+            s.gain = 0;
+            s.fade(1, fade);
+            streams.add(s);
+            if (remember && current != null && current != t) {
+                history.push(current);
+                while (history.size() > 50) history.removeLast();
+            }
+            main = s;
+            current = t;
+            if (ctx != null && !ctx.isEmpty()) context = List.copyOf(ctx);
+            playing = true;
+        }
+        return true;
+    }
+
+    public void toggle() {
+        synchronized (lock) {
+            if (current == null) {
+                List<Track> all = Library.tracks();
+                if (!all.isEmpty()) play(all.get(0), all);
+                return;
+            }
+            if (playing) {
+                playing = false;
+                for (Stream s : streams) s.fade(0, 0.18f);
+            } else if (main == null) {
+                play(current, context, 0, false);
+            } else {
+                playing = true;
+                main.fade(1, 0.18f);
+            }
+        }
+    }
+
+    public void next() {
+        Track n = pickNext(false);
+        if (n != null) play(n, null);
+    }
+
+    public void prev() {
+        if (positionMs() > 3000) { seek(0); return; }
+        Track p = history.isEmpty() ? null : history.pop();
+        if (p == null) {
+            List<Track> ctx = context.isEmpty() ? Library.tracks() : context;
+            int i = ctx.indexOf(current);
+            if (!ctx.isEmpty()) p = ctx.get(i <= 0 ? ctx.size() - 1 : i - 1);
+        }
+        if (p != null) play(p, null, 0, false);
+    }
+
+    public void seek(long ms) {
+        synchronized (lock) {
+            if (main == null) return;
+            try {
+                main.seekTo(Math.max(0, ms));
+            } catch (IOException e) {
+                LiquidMusic.LOG.warn("Seek failed", e);
+            }
+        }
+    }
+
+    private Track pickNext(boolean auto) {
+        List<Track> ctx = context.isEmpty() ? Library.tracks() : context;
+        if (ctx.isEmpty()) return null;
+        Config cfg = Config.get();
+        if (auto && cfg.repeat == 2) return current;
+        if (cfg.shuffle && ctx.size() > 1) {
+            Track n;
+            do { n = ctx.get(rnd.nextInt(ctx.size())); } while (n == current);
+            return n;
+        }
+        int ni = ctx.indexOf(current) + 1;
+        if (ni >= ctx.size()) {
+            if (cfg.repeat == 1 || !auto) ni = 0; else return null;
+        }
+        return ctx.get(ni);
+    }
+
+    // ------------------------------------------------------------------ voice chat side
+
+    /** next 20 ms mono frame (960 samples, 48 kHz) for voice chat, or null if there is none */
+    public short[] pollVoice() {
+        lastVoicePoll = System.nanoTime();
+        short[] f = voiceQ.poll();
+        if (f != null) voiceSize.decrementAndGet();
+        return f;
+    }
+
+    private boolean voiceAlive() {
+        return System.nanoTime() - lastVoicePoll < 1_000_000_000L;
+    }
+
+    // ------------------------------------------------------------------ mixer thread
+
+    private boolean active() {
+        synchronized (lock) {
+            if (playing) return true;
+            for (Stream s : streams) if (s.gain > 0) return true;
+            return false;
+        }
+    }
+
+    private void loop() {
+        float[] mix = new float[CHUNK * 2];
+        long silentNext = System.nanoTime();
+        while (running) {
+            try {
+                if (!active()) {
+                    Thread.sleep(25);
+                    silentNext = System.nanoTime();
+                    continue;
+                }
+                Config c = Config.get();
+                boolean localOn = c.local && local.usable();
+                boolean voiceOn = c.voice && voiceAlive();
+                if (localOn || voiceOn) {
+                    boolean needLocal = localOn && local.queued() < 6;
+                    boolean needVoice = voiceOn && voiceSize.get() < 6;
+                    if (!needLocal && !needVoice) { Thread.sleep(3); continue; }
+                } else {
+                    long now = System.nanoTime();
+                    if (now < silentNext) { Thread.sleep(2); continue; }
+                    silentNext += 20_000_000L;
+                    if (now - silentNext > 100_000_000L) silentNext = now;
+                }
+
+                Track ended = produce(mix);
+
+                if (localOn && local.queued() < 10) local.push(mix, c.localVolume * masterVolume());
+                if (voiceOn) offerVoice(mix, c.voiceVolume);
+                if (ended != null) {
+                    Track n = pickNext(true);
+                    if (n != null) play(n, null); else { playing = false; synchronized (lock) { if (main != null) main.fade(0, 0.1f); } }
+                }
+            } catch (InterruptedException e) {
+                return;
+            } catch (Throwable t) {
+                LiquidMusic.LOG.warn("Audio loop error", t);
+                try { Thread.sleep(200); } catch (InterruptedException e) { return; }
+            }
+        }
+    }
+
+    /** mixes one chunk of all streams into out; returns the track that just finished, if any */
+    private Track produce(float[] out) {
+        Arrays.fill(out, 0f);
+        Track ended = null;
+        synchronized (lock) {
+            for (Iterator<Stream> it = streams.iterator(); it.hasNext(); ) {
+                Stream s = it.next();
+                s.mix(out, CHUNK);
+                if (s != main && s.target == 0 && s.gain <= 0) {
+                    s.rd.close();
+                    it.remove();
+                } else if (s == main && s.finished() && playing) {
+                    ended = s.track;
+                }
+            }
+        }
+        return ended;
+    }
+
+    private void offerVoice(float[] mix, float vol) {
+        short[] f = new short[CHUNK];
+        for (int i = 0; i < CHUNK; i++) {
+            float v = (mix[i * 2] + mix[i * 2 + 1]) * 0.5f * vol;
+            f[i] = (short) Math.max(-32768, Math.min(32767, Math.round(v * 32767f)));
+        }
+        voiceQ.add(f);
+        if (voiceSize.incrementAndGet() > 12) {
+            if (voiceQ.poll() != null) voiceSize.decrementAndGet();
+        }
+    }
+
+    private static float masterVolume() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.options == null ? 1f : mc.options.getSoundSourceVolume(SoundSource.MASTER);
+        } catch (Throwable t) {
+            return 1f;
+        }
+    }
+
+    // ------------------------------------------------------------------ one playing track
+
+    private static final class Stream {
+        final Track track;
+        final Mp3Reader rd;
+        float[] in = new float[8192];     // interleaved stereo input frames at the file's own rate
+        int inFrames;
+        double ph;                        // read position inside `in`, in input frames
+        int srcRate = 44100;
+        boolean decodeDone;
+        long consumed;                    // output frames produced since baseMs
+        long baseMs;
+        float gain, target = 1, step = 1f / (0.3f * RATE);
+
+        Stream(Track t, long startMs) throws IOException {
+            this.track = t;
+            this.rd = new Mp3Reader(t.path);
+            if (startMs > 0) { rd.seek(startMs); baseMs = startMs; }
+        }
+
+        void fade(float to, float sec) {
+            target = to;
+            step = 1f / (Math.max(0.02f, sec) * RATE);
+        }
+
+        void seekTo(long ms) throws IOException {
+            rd.seek(ms);
+            inFrames = 0;
+            ph = 0;
+            decodeDone = false;
+            baseMs = ms;
+            consumed = 0;
+        }
+
+        boolean finished() { return decodeDone && inFrames - ph < 2; }
+
+        private void fill(int needFrames) {
+            while (!decodeDone && inFrames - ph < needFrames) {
+                short[] pcm = rd.next();
+                if (pcm == null) { decodeDone = true; break; }
+                srcRate = rd.sampleRate;
+                int ch = rd.channels;
+                int n = pcm.length / ch;
+                if ((inFrames + n) * 2 > in.length) in = Arrays.copyOf(in, Math.max(in.length * 2, (inFrames + n) * 2));
+                for (int i = 0; i < n; i++) {
+                    float l = pcm[i * ch] / 32768f;
+                    float r = ch > 1 ? pcm[i * ch + 1] / 32768f : l;
+                    in[(inFrames + i) * 2] = l;
+                    in[(inFrames + i) * 2 + 1] = r;
+                }
+                inFrames += n;
+            }
+        }
+
+        void mix(float[] out, int frames) {
+            if (gain <= 0 && target <= 0) return;      // silent: the file position stays where it is
+            double ratio = srcRate / (double) RATE;
+            fill((int) (frames * ratio) + 4);
+            ratio = srcRate / (double) RATE;
+            int i = 0;
+            for (; i < frames; i++) {
+                int p = (int) ph;
+                if (p + 1 >= inFrames) break;
+                float fr = (float) (ph - p);
+                float l = in[p * 2] * (1 - fr) + in[(p + 1) * 2] * fr;
+                float r = in[p * 2 + 1] * (1 - fr) + in[(p + 1) * 2 + 1] * fr;
+                if (gain < target) gain = Math.min(target, gain + step);
+                else if (gain > target) gain = Math.max(target, gain - step);
+                float g = gain * gain * (3 - 2 * gain);
+                out[i * 2] += l * g;
+                out[i * 2 + 1] += r * g;
+                ph += ratio;
+            }
+            consumed += i;
+            int drop = (int) ph;
+            if (drop > 0) {
+                int keep = Math.max(0, inFrames - drop);
+                System.arraycopy(in, drop * 2, in, 0, keep * 2);
+                inFrames = keep;
+                ph -= drop;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ speakers (OpenAL)
+
+    private static final class Local {
+        private int source;
+        private final ArrayDeque<Integer> free = new ArrayDeque<>();
+        private int queued;
+        private boolean tried, ok;
+        private ShortBuffer sb;
+
+        boolean usable() {
+            if (!tried) {
+                tried = true;
+                try {
+                    source = AL10.alGenSources();
+                    AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+                    AL10.alSource3f(source, AL10.AL_POSITION, 0, 0, 0);
+                    AL10.alSourcef(source, AL10.AL_ROLLOFF_FACTOR, 0);
+                    for (int i = 0; i < 12; i++) free.add(AL10.alGenBuffers());
+                    sb = BufferUtils.createShortBuffer(CHUNK * 2);
+                    ok = AL10.alGetError() == AL10.AL_NO_ERROR;
+                } catch (Throwable t) {
+                    LiquidMusic.LOG.warn("Local playback through OpenAL is not available", t);
+                    ok = false;
+                }
+            }
+            return ok;
+        }
+
+        int queued() {
+            reclaim();
+            return queued;
+        }
+
+        private void reclaim() {
+            int done = AL10.alGetSourcei(source, AL10.AL_BUFFERS_PROCESSED);
+            while (done-- > 0) {
+                free.add(AL10.alSourceUnqueueBuffers(source));
+                queued--;
+            }
+        }
+
+        void push(float[] mix, float gain) {
+            try {
+                reclaim();
+                if (free.isEmpty()) return;
+                int b = free.poll();
+                sb.clear();
+                for (int i = 0; i < CHUNK * 2; i++) {
+                    sb.put((short) Math.max(-32768, Math.min(32767, Math.round(mix[i] * 32767f))));
+                }
+                sb.flip();
+                AL10.alBufferData(b, AL10.AL_FORMAT_STEREO16, sb, RATE);
+                AL10.alSourceQueueBuffers(source, b);
+                queued++;
+                AL10.alSourcef(source, AL10.AL_GAIN, gain);
+                if (queued >= 3 && AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING) {
+                    AL10.alSourcePlay(source);
+                }
+            } catch (Throwable t) {
+                LiquidMusic.LOG.warn("OpenAL error, local playback disabled", t);
+                ok = false;
+            }
+        }
+    }
+}
