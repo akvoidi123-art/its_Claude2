@@ -295,6 +295,6 @@ final class Draw {
         outline(g, 1, 1, w - 2, h - 2, R - 1, rgba(0xFFFFFF, 0.10f * a), rgba(0xFFFFFF, 0.02f * a));
         float gx = R + ((time * 40f) % (w * 1.6f)) - w * 0.3f;
         float x0 = Math.max(R, gx), x1 = Math.min(w - R, gx + 46);
-        if (x1 > x0) rrect(g, x0, 2, x1 - x0, 2, 1, rgba(0xFFFFFF, 0.55f * a));
+        if (x1 > x0) rrect(g, x0, 1, x1 - x0, 1, 0, rgba(0xFFFFFF, 0.4f * a));
     }
 }

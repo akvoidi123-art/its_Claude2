@@ -229,7 +229,7 @@ public final class PlayerScreen extends Screen {
         float gx = R + ((time * 40f) % (W * 1.6f)) - W * 0.3f;
         float gw = 46;
         float x0 = Math.max(R, gx), x1 = Math.min(W - R, gx + gw);
-        if (x1 > x0) Draw.rrect(g, x0, 2, x1 - x0, 2, 1, Draw.rgba(0xFFFFFF, 0.55f * a));
+        if (x1 > x0) Draw.rrect(g, x0, 1, x1 - x0, 1, 0, Draw.rgba(0xFFFFFF, 0.4f * a));
     }
 
     // ------------------------------------------------------------------ immediate mode helpers
