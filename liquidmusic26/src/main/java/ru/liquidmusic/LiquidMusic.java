@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,8 +24,8 @@ public class LiquidMusic implements ClientModInitializer {
         AudioEngine.I.start();
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
-        menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.liquid_music.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-        quickKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.liquid_music.quick", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.liquid_music.menu", InputConstants.UNKNOWN.getValue(), category));
+        quickKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.liquid_music.quick", InputConstants.UNKNOWN.getValue(), category));
 
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
@@ -37,10 +36,10 @@ public class LiquidMusic implements ClientModInitializer {
 
     private void tick(Minecraft mc) {
         while (menuKey.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new PlayerScreen());
+            if (Compat.screen(mc) == null) Compat.setScreen(mc, new PlayerScreen());
         }
         while (quickKey.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new QuickScreen());
+            if (Compat.screen(mc) == null) Compat.setScreen(mc, new QuickScreen());
         }
     }
 }

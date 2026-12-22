@@ -31,14 +31,16 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.runOnClient(mc -> Config.get().grid = true);
         ctx.waitTicks(60);
         ctx.takeScreenshot("grid");
-        ctx.runOnClient(mc -> ((PlayerScreen) mc.screen).goTo(PlayerScreen.Page.SETTINGS));
+        ctx.runOnClient(mc -> ((PlayerScreen) Compat.screen(mc)).goTo(PlayerScreen.Page.SETTINGS));
         ctx.waitTicks(200);
         ctx.takeScreenshot("settings");
-        ctx.runOnClient(mc -> ((PlayerScreen) mc.screen).goTo(PlayerScreen.Page.PLAYLISTS));
+        ctx.runOnClient(mc -> ((PlayerScreen) Compat.screen(mc)).goTo(PlayerScreen.Page.PLAYLISTS));
         ctx.waitTicks(200);
         ctx.takeScreenshot("playlists");
         ctx.setScreen(QuickScreen::new);
         ctx.waitTicks(150);
         ctx.takeScreenshot("quick");
+        ctx.setScreen(() -> new net.minecraft.client.gui.screens.TitleScreen());
+        ctx.waitTicks(20);
     }
 }

@@ -20,6 +20,9 @@ dependencies {
     include "javazoom:jlayer:1.0.1"
 }
 
+// 26.1 opens screens through Minecraft, 26.2 and newer through Minecraft.gui
+sourceSets.main.java.srcDir(project.minecraft_version.startsWith('26.1') ? 'src/compat261/java' : 'src/compat262/java')
+
 processResources {
     def props = [version: project.version, mc: project.minecraft_version]
     inputs.properties props

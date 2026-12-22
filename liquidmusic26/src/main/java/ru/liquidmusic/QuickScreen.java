@@ -1,5 +1,7 @@
 package ru.liquidmusic;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -35,6 +37,21 @@ public final class QuickScreen extends Screen {
     @Override
     protected void init() { Library.refresh(); }
 
+    private boolean typing;
+
+    /** switches the game's text input (keyboard / IME) on or off */
+    private void textInput(boolean on) {
+        if (on == typing) return;
+        typing = on;
+        Minecraft.getInstance().onTextInputFocusChange(this, on);
+    }
+
+    @Override
+    public void removed() {
+        textInput(false);
+        super.removed();
+    }
+
     @Override
     public boolean isPauseScreen() { return false; }
 
@@ -65,6 +82,7 @@ public final class QuickScreen extends Screen {
         float dt = lastNs == 0 ? 0.016f : Math.min(0.05f, (now - lastNs) / 1e9f);
         lastNs = now;
         time += dt;
+        textInput(!closing);
         float target = closing ? 0 : 1;
         float k = closing ? 520 : 190, c = closing ? 44 : 15;
         float h = dt * Math.max(0.3f, cfg.animSpeed) / 4f;
@@ -170,11 +188,11 @@ public final class QuickScreen extends Screen {
     public boolean keyPressed(KeyEvent e) {
         int key = e.key();
         List<Track> list = shown();
-        if (key == 256) { closing = true; return true; }
-        if (key == 264) { sel = Math.min(list.size() - 1, sel + 1); return true; }
-        if (key == 265) { sel = Math.max(0, sel - 1); return true; }
-        if (key == 257 || key == 335) { choose(list, sel); return true; }
-        if (key == 259) { if (!query.isEmpty()) { query = query.substring(0, query.length() - 1); sel = 0; first = 0; } return true; }
+        if (key == InputConstants.KEY_ESCAPE) { closing = true; return true; }
+        if (key == InputConstants.KEY_DOWN) { sel = Math.min(list.size() - 1, sel + 1); return true; }
+        if (key == InputConstants.KEY_UP) { sel = Math.max(0, sel - 1); return true; }
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) { choose(list, sel); return true; }
+        if (key == InputConstants.KEY_BACKSPACE) { if (!query.isEmpty()) { query = query.substring(0, query.length() - 1); sel = 0; first = 0; } return true; }
         return super.keyPressed(e);
     }
 

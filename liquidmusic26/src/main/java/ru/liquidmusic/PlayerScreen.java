@@ -1,6 +1,8 @@
 package ru.liquidmusic;
 
 import net.minecraft.util.Util;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -81,6 +83,21 @@ public final class PlayerScreen extends Screen {
         Library.refresh();
     }
 
+    private boolean typing;
+
+    /** switches the game's text input (keyboard / IME) on or off */
+    private void textInput(boolean on) {
+        if (on == typing) return;
+        typing = on;
+        Minecraft.getInstance().onTextInputFocusChange(this, on);
+    }
+
+    @Override
+    public void removed() {
+        textInput(false);
+        super.removed();
+    }
+
     @Override
     public boolean isPauseScreen() { return false; }
 
@@ -143,6 +160,7 @@ public final class PlayerScreen extends Screen {
         lastNs = now;
         time += dt;
         frameDt = dt;
+        textInput((searchFocus || creating) && phase != Phase.CLOSING);
         step(dt);
         if (phase == Phase.CLOSING && p < 0.04f) return;
 
@@ -836,7 +854,13 @@ public final class PlayerScreen extends Screen {
     private void openFolder() {
         try {
             java.nio.file.Files.createDirectories(Library.dir());
-            Util.getPlatform().openPath(Library.dir());
+            Object os = Util.getPlatform();
+            try {
+                os.getClass().getMethod("openPath", java.nio.file.Path.class).invoke(os, Library.dir());
+            } catch (NoSuchMethodException e) {           // 26.3 opens links through SDL
+                Class.forName("org.lwjgl.sdl.SDLMisc").getMethod("SDL_OpenURL", CharSequence.class)
+                        .invoke(null, Library.dir().toUri().toString());
+            }
         } catch (Throwable e) {
             LiquidMusic.LOG.warn("Could not open the folder", e);
         }
@@ -922,7 +946,7 @@ public final class PlayerScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         int key = e.key();
-        if (key == 256) {                                   // escape
+        if (key == InputConstants.KEY_ESCAPE) {                                   // escape
             if (popupTrack != null) popupTrack = null;
             else if (searchFocus) searchFocus = false;
             else if (creating) creating = false;
@@ -934,12 +958,12 @@ public final class PlayerScreen extends Screen {
             return true;
         }
         if (searchFocus || creating) {
-            if (key == 259) {                               // backspace
+            if (key == InputConstants.KEY_BACKSPACE) {                               // backspace
                 if (searchFocus && !query.isEmpty()) { query = query.substring(0, query.length() - 1); scroll = 0; }
                 else if (creating && !newName.isEmpty()) newName = newName.substring(0, newName.length() - 1);
                 return true;
             }
-            if (key == 257 || key == 335) {                 // enter
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {                 // enter
                 if (creating) createPlaylist(); else searchFocus = false;
                 return true;
             }
