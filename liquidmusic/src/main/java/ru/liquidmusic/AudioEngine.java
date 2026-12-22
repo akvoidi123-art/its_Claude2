@@ -48,6 +48,7 @@ public final class AudioEngine {
 
     public Track current() { return current; }
     public boolean isPlaying() { return playing; }
+    int localBuffers() { return local.pushed; }
     public List<Track> context() { return context; }
 
     public long positionMs() {
@@ -373,7 +374,15 @@ public final class AudioEngine {
         private boolean tried, ok;
         private ShortBuffer sb;
 
+        volatile int pushed;              // buffers sent to the speakers, for tests
+
         boolean usable() {
+            // the game recreates its sound system on device changes: our source dies with it
+            if (tried && ok && !AL10.alIsSource(source)) {
+                tried = false;
+                free.clear();
+                queued = 0;
+            }
             if (!tried) {
                 tried = true;
                 try {
@@ -418,6 +427,7 @@ public final class AudioEngine {
                 AL10.alBufferData(b, AL10.AL_FORMAT_STEREO16, sb, RATE);
                 AL10.alSourceQueueBuffers(source, b);
                 queued++;
+                pushed++;
                 AL10.alSourcef(source, AL10.AL_GAIN, gain);
                 if (queued >= 3 && AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING) {
                     AL10.alSourcePlay(source);

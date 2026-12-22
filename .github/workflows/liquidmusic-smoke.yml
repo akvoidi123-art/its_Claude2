@@ -21,6 +21,8 @@ jobs:
           for i in 1 2 3 4 5; do ffmpeg -loglevel error -f lavfi -i "sine=frequency=$((200+i*80)):duration=40" -q:a 9 src/gametest/resources/test$i.mp3; done
       - name: Run the game
         working-directory: liquidmusic
+        env:
+          ALSOFT_DRIVERS: 'null'
         run: |
           chmod +x gradlew
           xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest -Psmoke --no-daemon

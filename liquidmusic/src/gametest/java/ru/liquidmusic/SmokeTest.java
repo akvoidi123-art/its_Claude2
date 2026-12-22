@@ -2,7 +2,6 @@ package ru.liquidmusic;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -21,29 +20,25 @@ public class SmokeTest implements FabricClientGameTest {
         } catch (Exception e) {
             throw new AssertionError(e);
         }
-        try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
-            world.getClientWorld().waitForChunksRender();
-            ctx.runOnClient(mc -> { Config.get().lang = "ru"; Library.refresh(); });
-            ctx.waitTicks(40);
-            ctx.runOnClient(mc -> AudioEngine.I.play(Library.tracks().get(1), Library.tracks()));
-            ctx.setScreen(PlayerScreen::new);
-            ctx.waitTicks(120);
-            ctx.takeScreenshot("list");
-            long pos = AudioEngine.I.positionMs();
-            System.out.println("SMOKE tracks=" + Library.tracks().size() + " playing=" + AudioEngine.I.isPlaying() + " pos=" + pos);
-            ctx.runOnClient(mc -> Config.get().grid = true);
-            ctx.waitTicks(40);
-            ctx.takeScreenshot("grid");
-            ctx.runOnClient(mc -> ((PlayerScreen) mc.screen).goTo(PlayerScreen.Page.SETTINGS));
-            ctx.waitTicks(150);
-            ctx.takeScreenshot("settings");
-            ctx.runOnClient(mc -> ((PlayerScreen) mc.screen).goTo(PlayerScreen.Page.PLAYLISTS));
-            ctx.waitTicks(150);
-            ctx.takeScreenshot("playlists");
-            ctx.setScreen(QuickScreen::new);
-            ctx.waitTicks(100);
-            ctx.takeScreenshot("quick");
-            ctx.setScreen(() -> null);
-        }
+        ctx.runOnClient(mc -> { Config.get().lang = "ru"; Library.refresh(); });
+        ctx.waitTicks(100);
+        ctx.runOnClient(mc -> AudioEngine.I.play(Library.tracks().get(1), Library.tracks()));
+        ctx.setScreen(PlayerScreen::new);
+        ctx.waitTicks(150);
+        ctx.takeScreenshot("list");
+        System.out.println("SMOKE tracks=" + Library.tracks().size() + " playing=" + AudioEngine.I.isPlaying()
+                + " pos=" + AudioEngine.I.positionMs() + " speakerBuffers=" + AudioEngine.I.localBuffers());
+        ctx.runOnClient(mc -> Config.get().grid = true);
+        ctx.waitTicks(60);
+        ctx.takeScreenshot("grid");
+        ctx.runOnClient(mc -> ((PlayerScreen) mc.screen).goTo(PlayerScreen.Page.SETTINGS));
+        ctx.waitTicks(200);
+        ctx.takeScreenshot("settings");
+        ctx.runOnClient(mc -> ((PlayerScreen) mc.screen).goTo(PlayerScreen.Page.PLAYLISTS));
+        ctx.waitTicks(200);
+        ctx.takeScreenshot("playlists");
+        ctx.setScreen(QuickScreen::new);
+        ctx.waitTicks(150);
+        ctx.takeScreenshot("quick");
     }
 }
