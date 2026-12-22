@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "liquid_music",
+  "version": "${version}",
+  "name": "Liquid Music",
+  "description": "MP3 player with a liquid glass menu. The music is heard in Simple Voice Chat too.\nCreated by Akvoidi x Claude",
+  "authors": ["Akvoidi", "Claude"],
+  "license": "CC0-1.0",
+  "environment": "client",
+  "icon": "assets/liquid_music/icon.png",
+  "entrypoints": {
+    "client": ["ru.liquidmusic.LiquidMusic"],
+    "voicechat": ["ru.liquidmusic.VoiceBridge"]
+  },
+  "suggests": { "voicechat": "*" },
+  "depends": { "minecraft": "${mc}", "java": ">=25", "fabric-api": "*" }
+}

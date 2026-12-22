@@ -1,0 +1,107 @@
+package ru.liquidmusic;
+
+import net.minecraft.client.Minecraft;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** The two interface languages. The choice lives in the mod settings ("auto" follows the game language). */
+final class I18n {
+    private static final Map<String, String[]> T = new HashMap<>();
+
+    private static void a(String k, String ru, String en) { T.put(k, new String[]{ru, en}); }
+
+    static {
+        a("search", "Поиск...", "Search...");
+        a("settings", "Настройки", "Settings");
+        a("playlists", "Плейлисты", "Playlists");
+        a("favorites", "Избранное", "Favorites");
+        a("all_tracks", "Все треки", "All tracks");
+        a("view_grid", "Показать сеткой", "Show as a grid");
+        a("view_list", "Показать списком", "Show as a list");
+        a("prev", "Предыдущий трек", "Previous track");
+        a("next", "Следующий трек", "Next track");
+        a("play", "Играть", "Play");
+        a("pause", "Пауза", "Pause");
+        a("fav_add", "Добавить в избранное", "Add to favorites");
+        a("fav_remove", "Убрать из избранного", "Remove from favorites");
+        a("fav_filter", "Показать только избранное", "Show only favorites");
+        a("add_pl", "Добавить в плейлист", "Add to a playlist");
+        a("no_tracks", "Здесь пока нет музыки", "No music here yet");
+        a("no_tracks_hint", "Положи MP3 файлы в папку:", "Put MP3 files into the folder:");
+        a("nothing_found", "Ничего не найдено", "Nothing found");
+        a("shuffle", "Перемешивание", "Shuffle");
+        a("repeat_off", "Повтор выключен", "Repeat off");
+        a("repeat_all", "Повторять всё", "Repeat all");
+        a("repeat_one", "Повторять один трек", "Repeat one track");
+        a("voice_on", "Музыку слышат в войс чате (нажми, чтобы выключить)", "Music is heard in voice chat (click to turn off)");
+        a("voice_off", "Музыку не слышат в войс чате (нажми, чтобы включить)", "Music is not heard in voice chat (click to turn on)");
+        a("back", "Назад", "Back");
+        a("new_playlist", "Новый плейлист", "New playlist");
+        a("playlist_name", "Название плейлиста", "Playlist name");
+        a("create", "Создать", "Create");
+        a("delete", "Удалить", "Delete");
+        a("remove", "Убрать из плейлиста", "Remove from the playlist");
+        a("empty", "Пусто", "Empty");
+        a("make_pl_first", "Сначала создай плейлист", "Create a playlist first");
+        a("tracks", "треков", "tracks");
+        a("play_all", "Включить весь плейлист", "Play the whole playlist");
+        a("nothing_playing", "Ничего не играет", "Nothing is playing");
+
+        a("s_side", "Откуда вылетает меню", "Menu flies in from");
+        a("tip_side", "Сторона экрана, из которой меню выезжает", "The screen side the menu pops out from");
+        a("side_right", "Справа", "Right");
+        a("side_left", "Слева", "Left");
+        a("side_top", "Сверху", "Top");
+        a("side_bottom", "Снизу", "Bottom");
+        a("s_size", "Размер меню", "Menu size");
+        a("tip_size", "Масштаб всего меню", "Scale of the whole menu");
+        a("s_opacity", "Прозрачность", "Opacity");
+        a("tip_opacity", "Чем меньше, тем прозрачнее стекло", "Lower is more see-through");
+        a("s_corner", "Скругление углов", "Corner radius");
+        a("tip_corner", "Насколько круглые углы у меню", "How round the corners are");
+        a("s_anim", "Скорость анимации", "Animation speed");
+        a("tip_anim", "Скорость вылета и переходов меню", "Speed of the pop-out and transitions");
+        a("s_color", "Цвет акцента", "Accent colour");
+        a("tip_color", "Цвет ползунков, выбранных кнопок и подсветки", "Colour of sliders, selected buttons and highlights");
+        a("s_blur", "Размытие фона", "Background blur");
+        a("tip_blur", "Размывать игру за меню (зависит от настройки размытия в игре)", "Blur the game behind the menu (uses the game's blur setting)");
+        a("s_lang", "Язык", "Language");
+        a("tip_lang", "Язык интерфейса мода", "Language of the mod");
+        a("lang_auto", "Авто", "Auto");
+        a("s_local", "Я слышу музыку", "I hear the music");
+        a("tip_local", "Играть музыку в твоих наушниках", "Play the music to you");
+        a("s_local_vol", "Громкость для меня", "My volume");
+        a("tip_local_vol", "Громкость музыки у тебя", "Music volume for you");
+        a("s_voice", "Слышат в войс чате", "Heard in voice chat");
+        a("tip_voice", "Отправлять музыку в Simple Voice Chat, чтобы её слышали другие", "Send the music into Simple Voice Chat so others hear it");
+        a("s_voice_vol", "Громкость в войс чате", "Voice chat volume");
+        a("tip_voice_vol", "Громкость музыки, которую слышат другие", "Music volume other players hear");
+        a("s_cross", "Плавный переход треков", "Crossfade");
+        a("tip_cross", "Сколько секунд старый трек затихает, а новый нарастает", "Seconds the old track fades out while the new one fades in");
+        a("add_mp3", "Добавить MP3", "Add MP3");
+        a("tip_add_mp3", "Открыть папку, куда нужно положить музыку", "Open the folder where the music goes");
+        a("refresh", "Обновить список", "Refresh list");
+        a("tip_refresh", "Заново прочитать папку с музыкой", "Scan the music folder again");
+        a("folder_is", "Папка с музыкой:", "Music folder:");
+        a("sec", "с", "s");
+    }
+
+    static boolean ru() {
+        String l = Config.get().lang;
+        if ("ru".equals(l)) return true;
+        if ("en".equals(l)) return false;
+        try {
+            String code = Minecraft.getInstance().options.languageCode;
+            return code != null && code.toLowerCase().startsWith("ru");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static String t(String key) {
+        String[] v = T.get(key);
+        if (v == null) return key;
+        return ru() ? v[0] : v[1];
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "liquid_music_test",
+  "version": "1",
+  "environment": "client",
+  "entrypoints": { "fabric-client-gametest": ["ru.liquidmusic.SmokeTest"] }
+}

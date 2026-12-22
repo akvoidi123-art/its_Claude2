@@ -1,0 +1,44 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = "${project.mod_version}+${project.minecraft_version}"
+group = 'ru.liquidmusic'
+base { archivesName = 'liquid_music' }
+
+repositories {
+    maven { name = 'VoiceChat'; url = 'https://maven.maxhenkel.de/repository/public' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:2.6.27@jar"
+    implementation "javazoom:jlayer:1.0.1"
+    include "javazoom:jlayer:1.0.1"
+}
+
+processResources {
+    def props = [version: project.version, mc: project.minecraft_version]
+    inputs.properties props
+    filesMatching("fabric.mod.json") { expand props }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.compilerArgs << '-Xmaxerrs' << '500'
+}
+
+if (project.hasProperty('smoke')) {
+    fabricApi {
+        configureTests {
+            createSourceSet = true
+            modId = 'liquid_music_test'
+            enableGameTests = false
+            enableClientGameTests = true
+            eula = true
+        }
+    }
+}
