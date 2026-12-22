@@ -42,6 +42,10 @@ public final class AudioEngine {
     private final AtomicInteger voiceSize = new AtomicInteger();
     private volatile long lastVoicePoll;
     private final Local local = new Local();
+    private final Spectrum spectrum = new Spectrum();
+    private volatile long lastSpeech;         // when somebody was last heard talking
+    private volatile float duck = 1f;         // 1 = full volume, lower while somebody talks
+    private volatile short[] lastMixed;       // what we last added to the microphone
     private volatile String error;            // shown to the player once
     private volatile long decoded, voicePolls, voiceSent;
     private volatile long lastVoiceSent;
@@ -229,11 +233,39 @@ public final class AudioEngine {
         short[] f = voiceQ.poll();
         if (f != null) {
             voiceSize.decrementAndGet();
+            float d = duck;
+            if (d < 0.999f) for (int i = 0; i < f.length; i++) f[i] = (short) (f[i] * d);
             voiceSent++;
             lastVoiceSent = System.nanoTime();
         }
+        lastMixed = f;
         return f;
     }
+
+    /** somebody else is talking in voice chat */
+    void heard(short[] audio) {
+        if (loud(audio, null)) lastSpeech = System.nanoTime();
+    }
+
+    /** the outgoing frame: microphone plus our music; what is left without the music is the player */
+    void sending(short[] audio) {
+        if (loud(audio, lastMixed)) lastSpeech = System.nanoTime();
+        lastMixed = null;
+    }
+
+    private static boolean loud(short[] audio, short[] without) {
+        if (audio == null || audio.length == 0) return false;
+        double sum = 0;
+        for (int i = 0; i < audio.length; i++) {
+            double v = audio[i] - (without != null && i < without.length ? without[i] : 0);
+            sum += v * v;
+        }
+        return Math.sqrt(sum / audio.length) > 500;
+    }
+
+    float duckLevel() { return duck; }
+
+    float[] spectrum() { return spectrum.levels(); }
 
     private boolean voiceAlive() {
         return System.nanoTime() - lastVoicePoll < 1_000_000_000L;
@@ -286,7 +318,10 @@ public final class AudioEngine {
                 }
                 if (ended != null && m != null && m.consumed == 0) error = "MP3 не читается / cannot decode: " + ended.name;
 
-                if (localOn) local.push(mix, c.localVolume * masterVolume());
+                spectrum.add(mix, CHUNK, due - 20_000_000L);
+                boolean talking = c.duck && now - lastSpeech < 700_000_000L;
+                duck += ((talking ? 0.25f : 1f) - duck) * (talking ? 0.25f : 0.05f);
+                if (localOn) local.push(mix, c.localVolume * masterVolume() * duck);
                 if (voiceOn) offerVoice(mix, c.voiceVolume);
                 if (ended != null) {
                     Track n = pickNext(true);

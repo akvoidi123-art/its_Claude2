@@ -2,6 +2,7 @@ package ru.liquidmusic;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -28,6 +29,8 @@ public class LiquidMusic implements ClientModInitializer {
         quickKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.liquid_music.quick", InputConstants.UNKNOWN.getValue(), category));
 
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        ClientTickEvents.START_CLIENT_TICK.register(Hotkeys::beforeTick);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "now_playing"), (g, delta) -> Hud.draw(g));
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
             Config.save();
             AudioEngine.I.stop();

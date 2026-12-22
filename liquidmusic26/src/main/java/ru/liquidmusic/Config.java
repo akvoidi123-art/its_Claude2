@@ -39,6 +39,16 @@ public final class Config {
     public boolean shuffle = false;
     public int repeat = 0;              // 0 off, 1 all, 2 one
 
+    public boolean duck = true;         // quieter music while somebody talks
+
+    // "now playing" card on top of the game
+    public boolean hud = true;
+    public float hudCardSec = 4f;       // how long the full card stays before it crumples
+    public float hudSquareSec = 15f;    // how long the small square stays; above 60 = until the track ends
+
+    // Alt + digit -> track id
+    public Map<String, String> hotkeys = new LinkedHashMap<>();
+
     // library
     public List<String> favorites = new ArrayList<>();
     public Map<String, List<String>> playlists = new LinkedHashMap<>();
@@ -63,6 +73,7 @@ public final class Config {
         if (c == null) c = new Config();
         if (c.favorites == null) c.favorites = new ArrayList<>();
         if (c.playlists == null) c.playlists = new LinkedHashMap<>();
+        if (c.hotkeys == null) c.hotkeys = new LinkedHashMap<>();
         c.menuScale = Math.max(0.5f, Math.min(1.8f, c.menuScale));
         c.opacity = Math.max(0.1f, Math.min(1f, c.opacity));
         if (c.revision < 3) { c.blur = false; c.revision = 3; }

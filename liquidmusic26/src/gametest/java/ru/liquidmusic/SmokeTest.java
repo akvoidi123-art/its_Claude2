@@ -74,11 +74,56 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.runOnClient(mc -> ((PlayerScreen) Compat.screen(mc)).goTo(PlayerScreen.Page.PLAYLISTS));
         ctx.waitTicks(200);
         ctx.takeScreenshot("playlists");
+        // drag-free check of the lower part of the settings and of the track picker
+        ctx.setScreen(PlayerScreen::new);
+        ctx.waitTicks(60);
+        ctx.runOnClient(mc -> ((PlayerScreen) Compat.screen(mc)).goTo(PlayerScreen.Page.SETTINGS));
+        ctx.waitTicks(100);
+        ctx.runOnClient(mc -> ((PlayerScreen) Compat.screen(mc)).testScroll(520));
+        ctx.waitTicks(60);
+        ctx.takeScreenshot("settings2");
+        // Alt + 3 and quieter music while somebody talks
+        ctx.runOnClient(mc -> {
+            Config.get().hotkeys.put("3", Library.tracks().get(3).id);
+            Config.get().hudCardSec = 3;
+            Config.get().hudSquareSec = 6;
+            Hotkeys.play(3);
+        });
+        sleep(400);
+        if (AudioEngine.I.current() != Library.tracks().get(3)) throw new AssertionError("hotkey did not play");
+        short[] voice = new short[960];
+        for (int i = 0; i < voice.length; i++) voice[i] = (short) (i % 40 < 20 ? 6000 : -6000);
+        AudioEngine.I.heard(voice);
+        sleep(400);
+        float ducked = AudioEngine.I.duckLevel();
+        sleep(3000);
+        System.out.println("SMOKE duck while talking=" + ducked + " after=" + AudioEngine.I.duckLevel());
+        if (ducked > 0.5f || AudioEngine.I.duckLevel() < 0.8f) throw new AssertionError("ducking does not work");
+        // the now-playing card, drawn over an empty screen
+        ctx.runOnClient(mc -> AudioEngine.I.play(Library.tracks().get(4), Library.tracks()));
+        ctx.setScreen(HudScreen::new);
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("hud_card");
+        sleep(1500);
+        ctx.waitTicks(2);
+        ctx.takeScreenshot("hud_morph");
+        sleep(2500);
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("hud_square");
         ctx.setScreen(QuickScreen::new);
         ctx.waitTicks(150);
         ctx.takeScreenshot("quick");
         ctx.setScreen(() -> new net.minecraft.client.gui.screens.TitleScreen());
         ctx.waitTicks(20);
+    }
+
+    private static final class HudScreen extends net.minecraft.client.gui.screens.Screen {
+        HudScreen() { super(net.minecraft.network.chat.Component.literal("hud")); }
+
+        @Override
+        public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g, int mx, int my, float pt) {
+            Hud.draw(g);
+        }
     }
 
     private static void sleep(long ms) {

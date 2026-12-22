@@ -73,6 +73,7 @@ public final class PlayerScreen extends Screen {
     private String toast = "";
     private long toastUntil;
     private float seekPreview = -1;
+    private int assigning = -1;                 // the digit a track is being chosen for
 
     public PlayerScreen() {
         super(Component.literal("Liquid Music"));
@@ -109,6 +110,7 @@ public final class PlayerScreen extends Screen {
                     searchFocus = false;
                     creating = false;
                     popupTrack = null;
+                    assigning = -1;
                     p = 0.02f;
                     pv = 0;
                     phase = Phase.SWITCH_IN;
@@ -549,12 +551,27 @@ public final class PlayerScreen extends Screen {
         }
         clip = oldClip;
         g.disableScissor();
-        // scroll thumb
-        if (maxScroll > 0) {
-            float th = Math.max(16, vh * vh / (contentH));
-            float ty = top + (vh - th) * (scrollShown / maxScroll);
-            Draw.rrect(g, W - 11, ty, 3, th, 1.5f, white(0.35f));
-        }
+        scrollbar(g, top, bottom);
+    }
+
+    /** the bar on the right of a list; it can be grabbed and pulled with the mouse */
+    private void scrollbar(GuiGraphics g, float top, float bottom) {
+        float vh = bottom - top, max = contentH - vh;
+        if (max <= 0) return;
+        float th = Math.max(16, vh * vh / contentH);
+        float ty = top + (vh - th) * Draw.clamp(scrollShown / max, 0, 1);
+        boolean active = dragging != null && "scrollbar".equals(dragId);
+        float hv = anim("scrollbar#h", active || over(W - 17, top, 15, vh) ? 1 : 0, 14);
+        Hit ht = hit(W - 17, top, 15, vh, null, null);
+        ht.id = "scrollbar";
+        float[] grab = {Float.NaN};            // where inside the thumb it was taken
+        ht.drag = lx -> {
+            if (Float.isNaN(grab[0])) grab[0] = lmy >= ty && lmy < ty + th ? lmy - ty : th / 2;
+            scroll = Draw.clamp((lmy - grab[0] - top) / (vh - th), 0, 1) * max;
+            scrollShown = scroll;
+        };
+        float bw = 3 + 3 * hv;
+        Draw.rrect(g, W - 9.5f - bw / 2, ty, bw, th, bw / 2, white(0.35f + 0.35f * hv));
     }
 
     private void drawRow(GuiGraphics g, Track t, List<Track> ctx, float x, float y, float w, float h) {
@@ -653,7 +670,8 @@ public final class PlayerScreen extends Screen {
 
     private void header(GuiGraphics g, String title) {
         iconButton("back", 29, 27, 30, Icon.BACK, 16, () -> {
-            if (page == Page.PLAYLISTS && openPlaylist != null) { openPlaylist = null; scroll = scrollShown = 0; }
+            if (assigning >= 0) { assigning = -1; scroll = scrollShown = 0; }
+            else if (page == Page.PLAYLISTS && openPlaylist != null) { openPlaylist = null; scroll = scrollShown = 0; }
             else goTo(Page.MAIN);
         }, t("back"), false);
         Draw.text(g, title, 52, 23, white(1f));
@@ -728,6 +746,7 @@ public final class PlayerScreen extends Screen {
         }
         clip = oc;
         g.disableScissor();
+        scrollbar(g, top, bottom);
     }
 
     private void createPlaylist() {
@@ -753,6 +772,7 @@ public final class PlayerScreen extends Screen {
 
     private void drawSettings(GuiGraphics g) {
         sg = g;
+        if (assigning >= 0) { drawHotkeyPicker(g); return; }
         header(g, t("settings"));
         float top = 52, bottom = H - 14;
         viewTop = top;
@@ -765,6 +785,7 @@ public final class PlayerScreen extends Screen {
         clip = new float[]{8, top, W - 8, bottom};
         float start = y;
 
+        y = section(g, "sec_graphics", y);
         // side
         Draw.text(g, t("s_side"), x0, y + 11, white(0.95f));
         String[] sides = {"right", "left", "top", "bottom"};
@@ -795,18 +816,39 @@ public final class PlayerScreen extends Screen {
 
         y = toggleRow(g, "bl", t("s_blur"), t("tip_blur"), x0, cx, y, rowH, cfg.blur, () -> { cfg.blur = !cfg.blur; Config.save(); });
 
+        y = section(g, "sec_sound", y);
+        y = sliderRow(g, "gv", t("s_game_vol"), t("tip_game_vol"), x0, cx, cw, y, rowH, 0f, 1f, gameVolume(), this::setGameVolume, v -> Math.round(v * 100) + "%");
+        y = toggleRow(g, "lo", t("s_local"), t("tip_local"), x0, cx, y, rowH, cfg.local, () -> { cfg.local = !cfg.local; Config.save(); });
+        y = sliderRow(g, "lv", t("s_local_vol"), t("tip_local_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.localVolume, v -> cfg.localVolume = v, v -> Math.round(v * 100) + "%");
+        y = toggleRow(g, "vo", t("s_voice"), t("tip_voice"), x0, cx, y, rowH, cfg.voice, () -> { cfg.voice = !cfg.voice; Config.save(); });
+        y = sliderRow(g, "vv", t("s_voice_vol"), t("tip_voice_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.voiceVolume, v -> cfg.voiceVolume = v, v -> Math.round(v * 100) + "%");
+        y = sliderRow(g, "cf", t("s_cross"), t("tip_cross"), x0, cx, cw, y, rowH, 0f, 4f, cfg.crossfade, v -> cfg.crossfade = v, v -> String.format(Locale.ROOT, "%.1f", v) + t("sec"));
+
+        y = toggleRow(g, "dk", t("s_duck"), t("tip_duck"), x0, cx, y, rowH, cfg.duck, () -> { cfg.duck = !cfg.duck; Config.save(); });
+
+        y = section(g, "sec_card", y);
+        y = toggleRow(g, "hud", t("s_hud"), t("tip_hud"), x0, cx, y, rowH, cfg.hud, () -> { cfg.hud = !cfg.hud; Config.save(); });
+        y = sliderRow(g, "hc", t("s_card_sec"), t("tip_card_sec"), x0, cx, cw, y, rowH, 1f, 15f, cfg.hudCardSec, v -> cfg.hudCardSec = Math.round(v), v -> Math.round(v) + t("sec"));
+        y = sliderRow(g, "hs", t("s_square_sec"), t("tip_square_sec"), x0, cx, cw, y, rowH, 3f, 61f, cfg.hudSquareSec, v -> cfg.hudSquareSec = Math.round(v), v -> v > 60 ? t("whole_track") : Math.round(v) + t("sec"));
+
+        y = section(g, "sec_keys", y);
+        for (int k = 1; k <= 10; k++) {
+            int d = k % 10;
+            String id = cfg.hotkeys.get(String.valueOf(d));
+            Track tr = id == null ? null : Library.byId(id);
+            Draw.text(g, "Alt + " + d, x0, y + 9, white(0.95f));
+            String label = tr == null ? t("not_set") : Draw.ellipsize(tr.name, W - 100 - 36);
+            textButton("hk" + d, 90, y + 2, W - 90 - 22, 22, label, () -> { assigning = d; scroll = scrollShown = 0; }, t("tip_hotkey"));
+            y += 28;
+        }
+        y += 6;
+
+        y = section(g, "sec_other", y);
         Draw.text(g, t("s_lang"), x0, y + 11, white(0.95f));
         String[] langs = {"auto", "ru", "en"};
         int li = Math.max(0, java.util.Arrays.asList(langs).indexOf(cfg.lang));
         segmented("lang", cx, y + 6, cw, new String[]{t("lang_auto"), "Русский", "English"}, li, i -> { cfg.lang = langs[i]; Config.save(); }, t("tip_lang"));
         y += rowH;
-
-        y = toggleRow(g, "lo", t("s_local"), t("tip_local"), x0, cx, y, rowH, cfg.local, () -> { cfg.local = !cfg.local; Config.save(); });
-        y = sliderRow(g, "lv", t("s_local_vol"), t("tip_local_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.localVolume, v -> cfg.localVolume = v, v -> Math.round(v * 100) + "%");
-        y = sliderRow(g, "gv", t("s_game_vol"), t("tip_game_vol"), x0, cx, cw, y, rowH, 0f, 1f, gameVolume(), this::setGameVolume, v -> Math.round(v * 100) + "%");
-        y = toggleRow(g, "vo", t("s_voice"), t("tip_voice"), x0, cx, y, rowH, cfg.voice, () -> { cfg.voice = !cfg.voice; Config.save(); });
-        y = sliderRow(g, "vv", t("s_voice_vol"), t("tip_voice_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.voiceVolume, v -> cfg.voiceVolume = v, v -> Math.round(v * 100) + "%");
-        y = sliderRow(g, "cf", t("s_cross"), t("tip_cross"), x0, cx, cw, y, rowH, 0f, 4f, cfg.crossfade, v -> cfg.crossfade = v, v -> String.format(Locale.ROOT, "%.1f", v) + t("sec"));
 
         float bw = (W - 40 - 8) / 2f;
         textButton("addmp3", 20, y + 4, bw, 28, t("add_mp3"), this::openFolder, t("tip_add_mp3"));
@@ -822,13 +864,47 @@ public final class PlayerScreen extends Screen {
         contentH = y - start + 6;
         clip = oc;
         g.disableScissor();
-        float maxScroll = Math.max(0, contentH - (bottom - top));
-        scroll = Draw.clamp(scroll, 0, maxScroll);
-        if (maxScroll > 0) {
-            float vh = bottom - top, th = Math.max(16, vh * vh / contentH);
-            float ty = top + (vh - th) * (scrollShown / maxScroll);
-            Draw.rrect(g, W - 11, ty, 3, th, 1.5f, white(0.35f));
+        scroll = Draw.clamp(scroll, 0, Math.max(0, contentH - (bottom - top)));
+        scrollbar(g, top, bottom);
+    }
+
+    private float section(GuiGraphics g, String key, float y) {
+        Draw.text(g, t(key), 20, y + 8, Draw.rgba(accent(), alpha));
+        float from = 20 + Draw.width(t(key)) + 8;
+        Draw.rrect(g, from, y + 11.5f, W - 26 - from, 1, 0, white(0.22f));
+        return y + 26;
+    }
+
+    private void drawHotkeyPicker(GuiGraphics g) {
+        int digit = assigning;
+        String key = String.valueOf(digit);
+        header(g, t("pick_for") + " Alt + " + digit);
+        float top = 52, bottom = H - 14;
+        viewTop = top;
+        viewBottom = bottom;
+        List<Track> list = Library.tracks();
+        contentH = (list.size() + 1) * 30 + 2;
+        scroll = Draw.clamp(scroll, 0, Math.max(0, contentH - (bottom - top)));
+        g.enableScissor(8, Math.round(top), W - 8, Math.round(bottom));
+        float[] oc = clip;
+        clip = new float[]{8, top, W - 8, bottom};
+        String chosen = cfg.hotkeys.get(key);
+        for (int i = 0; i <= list.size(); i++) {
+            float y = top + 2 + i * 30 - scrollShown;
+            if (y + 26 < top || y > bottom) continue;
+            Track tr = i == 0 ? null : list.get(i - 1);
+            boolean sel = tr == null ? chosen == null : tr.id.equals(chosen);
+            chip("pk" + i, 14, y, W - 36, 26, 11, sel, () -> {
+                if (tr == null) cfg.hotkeys.remove(key); else cfg.hotkeys.put(key, tr.id);
+                Config.save();
+                assigning = -1;
+                scroll = scrollShown = 0;
+            }, null);
+            Draw.text(g, tr == null ? t("not_set") : Draw.ellipsize(tr.name, W - 60), 26, y + 9, white(0.97f));
         }
+        clip = oc;
+        g.disableScissor();
+        scrollbar(g, top, bottom);
     }
 
     private static float gameVolume() {
@@ -953,6 +1029,7 @@ public final class PlayerScreen extends Screen {
         int key = e.key();
         if (key == 256) {                                   // escape
             if (popupTrack != null) popupTrack = null;
+            else if (assigning >= 0) assigning = -1;
             else if (searchFocus) searchFocus = false;
             else if (creating) creating = false;
             else startClose();
