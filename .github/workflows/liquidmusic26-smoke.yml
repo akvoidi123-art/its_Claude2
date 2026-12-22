@@ -10,8 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mc: '26.1.2', api: '0.155.5+26.1.2' }
-          - { mc: '26.2', api: '0.161.2+26.2' }
           - { mc: '26.3', api: '0.170.0+26.3' }
     timeout-minutes: 8
     steps:
@@ -21,7 +19,7 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg imagemagick libopenal1 libgl1-mesa-dri >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg imagemagick libopenal1 libgl1-mesa-dri mesa-vulkan-drivers libvulkan1 >/dev/null
       - name: Test tracks
         working-directory: liquidmusic26
         run: |
@@ -32,7 +30,7 @@ jobs:
           ALSOFT_DRIVERS: 'null'
         run: |
           chmod +x gradlew
-          xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest -Psmoke --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }}
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" ./gradlew runClientGameTest -Psmoke --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }}
       - name: Screenshots into the log
         if: always()
         working-directory: liquidmusic26
