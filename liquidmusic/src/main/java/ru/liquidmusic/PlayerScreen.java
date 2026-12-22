@@ -36,6 +36,7 @@ public final class PlayerScreen extends Screen {
         Consumer<Float> drag;
         Runnable release;
         String tip;
+        String id;
     }
 
     private final AudioEngine engine = AudioEngine.I;
@@ -46,6 +47,7 @@ public final class PlayerScreen extends Screen {
     private float p, pv;                       // spring: 0 = small at the edge (or centre), 1 = full size in the centre
     private long lastNs;
     private float time;
+    private float frameDt = 0.016f;
     private float px, py, sc = 1;              // panel centre and scale on screen
     private float lmx, lmy;                    // mouse in panel coordinates
     private boolean inter;
@@ -140,6 +142,7 @@ public final class PlayerScreen extends Screen {
         float dt = lastNs == 0 ? 0.016f : Math.min(0.05f, (now - lastNs) / 1e9f);
         lastNs = now;
         time += dt;
+        frameDt = dt;
         step(dt);
         if (phase == Phase.CLOSING && p < 0.04f) return;
 
@@ -233,7 +236,7 @@ public final class PlayerScreen extends Screen {
 
     private float anim(String key, float target, float speed) {
         float cur = anims.getOrDefault(key, target);
-        cur += (target - cur) * Math.min(1f, 0.016f * speed);
+        cur += (target - cur) * Math.min(1f, frameDt * speed);
         if (Math.abs(target - cur) < 0.002f) cur = target;
         anims.put(key, cur);
         return cur;
@@ -333,7 +336,7 @@ public final class PlayerScreen extends Screen {
         boolean ov = over(x - 6, y - 2, w + 12, 20) || dragging != null && id.equals(dragId);
         Hit ht = hit(x - 6, y - 2, w + 12, 20, null, tip);
         ht.drag = lx -> set.accept(Draw.clamp((lx - x) / w, 0, 1));
-        dragIdFor.put(ht, id);
+        ht.id = id;
         float disp = anim(id + "#d", v01, 18);
         float hv = anim(id + "#h", ov ? 1 : 0, 14);
         Draw.rrect(sg, x, cy - 2.5f, w, 5, 2.5f, white(0.16f));
@@ -350,7 +353,6 @@ public final class PlayerScreen extends Screen {
     }
 
     private String dragId;
-    private final Map<Hit, String> dragIdFor = new HashMap<>();
 
     private void toggle(String id, float x, float y, boolean on, Runnable flip, String tip) {
         float w = 38, h = 20;
@@ -796,7 +798,6 @@ public final class PlayerScreen extends Screen {
         y = sliderRow(g, "lv", t("s_local_vol"), t("tip_local_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.localVolume, v -> cfg.localVolume = v, v -> Math.round(v * 100) + "%");
         y = toggleRow(g, "vo", t("s_voice"), t("tip_voice"), x0, cx, y, rowH, cfg.voice, () -> { cfg.voice = !cfg.voice; Config.save(); });
         y = sliderRow(g, "vv", t("s_voice_vol"), t("tip_voice_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.voiceVolume, v -> cfg.voiceVolume = v, v -> Math.round(v * 100) + "%");
-        y = toggleRow(g, "hm", t("s_hold"), t("tip_hold"), x0, cx, y, rowH, cfg.holdMic, () -> { cfg.holdMic = !cfg.holdMic; Config.save(); });
         y = sliderRow(g, "cf", t("s_cross"), t("tip_cross"), x0, cx, cw, y, rowH, 0f, 4f, cfg.crossfade, v -> cfg.crossfade = v, v -> String.format(Locale.ROOT, "%.1f", v) + t("sec"));
 
         float bw = (W - 40 - 8) / 2f;
@@ -877,7 +878,7 @@ public final class PlayerScreen extends Screen {
         searchFocus = false;                                  // the search field turns it back on in its own click
         if (h.drag != null) {
             dragging = h;
-            dragId = dragIdFor.get(h);
+            dragId = h.id;
             h.drag.accept(lmx);
         }
         if (h.click != null) h.click.run();

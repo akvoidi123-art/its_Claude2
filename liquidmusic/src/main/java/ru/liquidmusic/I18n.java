@@ -77,8 +77,6 @@ final class I18n {
         a("tip_voice", "Отправлять музыку в Simple Voice Chat, чтобы её слышали другие", "Send the music into Simple Voice Chat so others hear it");
         a("s_voice_vol", "Громкость в войс чате", "Voice chat volume");
         a("tip_voice_vol", "Громкость музыки, которую слышат другие", "Music volume other players hear");
-        a("s_hold", "Держать клавишу микрофона", "Hold the mic key");
-        a("tip_hold", "Пока играет музыка, мод сам держит клавишу разговора, чтобы звук шёл в режиме по нажатию", "While music plays the mod holds the push-to-talk key so sound is sent in push-to-talk mode");
         a("s_cross", "Плавный переход треков", "Crossfade");
         a("tip_cross", "Сколько секунд старый трек затихает, а новый нарастает", "Seconds the old track fades out while the new one fades in");
         a("add_mp3", "Добавить MP3", "Add MP3");

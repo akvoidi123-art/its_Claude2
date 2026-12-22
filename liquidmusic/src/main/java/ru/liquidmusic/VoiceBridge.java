@@ -1,7 +1,6 @@
 package ru.liquidmusic;
 
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
-import de.maxhenkel.voicechat.api.events.ClientVoicechatConnectionEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.MergeClientSoundEvent;
 
@@ -14,16 +13,14 @@ public final class VoiceBridge implements VoicechatPlugin {
     @Override
     public void registerEvents(EventRegistration reg) {
         reg.registerEvent(MergeClientSoundEvent.class, this::onMerge);
-        reg.registerEvent(ClientVoicechatConnectionEvent.class, e -> VoiceKeys.connected = e.isConnected());
     }
 
     private void onMerge(MergeClientSoundEvent e) {
         try {
-            VoiceKeys.connected = true;
             short[] frame = AudioEngine.I.pollVoice();
             if (frame != null) e.mergeAudio(frame);
         } catch (Throwable t) {
-            VoiceKeys.lastError = String.valueOf(t);
+            LiquidMusic.LOG.warn("Could not mix music into voice chat", t);
         }
     }
 }

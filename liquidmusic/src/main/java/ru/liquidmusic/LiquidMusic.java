@@ -36,7 +36,6 @@ public class LiquidMusic implements ClientModInitializer {
     }
 
     private void tick(Minecraft mc) {
-        VoiceKeys.tick();
         while (menuKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new PlayerScreen());
         }

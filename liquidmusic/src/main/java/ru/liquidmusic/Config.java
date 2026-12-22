@@ -33,7 +33,6 @@ public final class Config {
     public boolean local = true;
     public float localVolume = 0.8f;
     public boolean voice = true;
-    public boolean holdMic = true;      // hold the voice chat push-to-talk key while music plays
     public float voiceVolume = 0.7f;
     public float crossfade = 1.2f;
     public boolean shuffle = false;

@@ -122,7 +122,7 @@ public final class AudioEngine {
             if (playing) {
                 playing = false;
                 for (Stream s : streams) s.fade(0, 0.18f);
-            } else if (main == null) {
+            } else if (main == null || main.finished()) {
                 play(current, context, 0, false);
             } else {
                 playing = true;
@@ -229,7 +229,7 @@ public final class AudioEngine {
                 if (voiceOn) offerVoice(mix, c.voiceVolume);
                 if (ended != null) {
                     Track n = pickNext(true);
-                    if (n != null) play(n, null); else { playing = false; synchronized (lock) { if (main != null) main.fade(0, 0.1f); } }
+                    if (n == null || !play(n, null)) { playing = false; synchronized (lock) { if (main != null) main.fade(0, 0.1f); } }
                 }
             } catch (InterruptedException e) {
                 return;
