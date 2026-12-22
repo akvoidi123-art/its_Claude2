@@ -21,6 +21,9 @@ public final class Hud {
     private static long start, lastNs;
     private static final float[] bars = new float[Spectrum.BARS];
 
+    /** for the screenshot test: pretend the track started this many seconds ago */
+    static void testAge(float seconds) { start = System.nanoTime() - (long) (seconds * 1e9); }
+
     static void draw(GuiGraphicsExtractor g) {
         Hotkeys.poll(Minecraft.getInstance());
         Config cfg = Config.get();

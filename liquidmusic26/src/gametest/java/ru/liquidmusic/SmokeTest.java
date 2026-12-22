@@ -101,15 +101,16 @@ public class SmokeTest implements FabricClientGameTest {
         if (ducked > 0.5f || AudioEngine.I.duckLevel() < 0.8f) throw new AssertionError("ducking does not work");
         // the now-playing card, drawn over an empty screen
         ctx.runOnClient(mc -> AudioEngine.I.play(Library.tracks().get(4), Library.tracks()));
+        ctx.runOnClient(mc -> { Config.get().hudCardSec = 10; Config.get().hudSquareSec = 30; });
         ctx.setScreen(HudScreen::new);
-        ctx.waitTicks(40);
-        ctx.takeScreenshot("hud_card");
-        sleep(1500);
-        ctx.waitTicks(2);
-        ctx.takeScreenshot("hud_morph");
-        sleep(2500);
-        ctx.waitTicks(10);
-        ctx.takeScreenshot("hud_square");
+        ctx.waitTicks(5);
+        float[] ages = {4f, 10.8f, 18f};
+        String[] names = {"hud_card", "hud_morph", "hud_square"};
+        for (int i = 0; i < 3; i++) {
+            float age = ages[i];
+            ctx.runOnClient(mc -> Hud.testAge(age));
+            ctx.takeScreenshot(names[i]);
+        }
         ctx.setScreen(QuickScreen::new);
         ctx.waitTicks(150);
         ctx.takeScreenshot("quick");
