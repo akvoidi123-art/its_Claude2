@@ -19,6 +19,12 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
+      - name: Font
+        run: |
+          mkdir -p /tmp/f && cd /tmp/f
+          npm pack @expo-google-fonts/nunito >/dev/null && tar xzf *.tgz
+          N=$(find . -name 'Nunito_600SemiBold.ttf' | head -1); test -n "$N"
+          for p in liquidmusic liquidmusic26; do cp "$N" $GITHUB_WORKSPACE/$p/src/main/resources/assets/liquid_music/font/nunito.ttf; done
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg imagemagick libopenal1 libgl1-mesa-dri mesa-vulkan-drivers libvulkan1 >/dev/null
       - name: Test tracks
         working-directory: liquidmusic26
@@ -30,12 +36,12 @@ jobs:
           ALSOFT_DRIVERS: 'null'
         run: |
           chmod +x gradlew
-          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" ./gradlew runClientGameTest -Psmoke --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }}
+          xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX" ./gradlew runClientGameTest -Psmoke --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }}
       - name: Screenshots into the log
         if: always()
         working-directory: liquidmusic26
         run: |
           for f in $(find build -name '*.png' -path '*screenshots*'); do
-            convert "$f" -resize 854x480 -quality 82 /tmp/s.jpg
+            convert "$f" -resize 1280x720 -quality 80 /tmp/s.jpg
             echo "=== SHOT $(basename $f .png)"; base64 -w 4000 /tmp/s.jpg | sed 's/^/B64 /'; echo "=== END"
           done

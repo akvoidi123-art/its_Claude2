@@ -41,6 +41,39 @@ public final class AudioEngine {
     private final AtomicInteger voiceSize = new AtomicInteger();
     private volatile long lastVoicePoll;
     private final Local local = new Local();
+    private volatile String error;            // shown to the player once
+    private volatile long decoded, voicePolls;
+    private boolean reported;
+
+    /** the last problem, or null; reading clears it */
+    String takeError() {
+        String e = error;
+        error = null;
+        return e;
+    }
+
+    /** one line describing where the sound goes, for the settings page and the log */
+    String diagnostics() {
+        return "mp3=" + decoded + " speakers=" + (local.tried ? (local.ok ? "ok:" + local.pushed : "FAIL") : "-")
+                + " voicechat=" + voicePolls;
+    }
+
+    /** says why a file cannot be an MP3, or null if it looks fine */
+    private static String wrongFormat(java.nio.file.Path p) {
+        try (java.io.InputStream in = java.nio.file.Files.newInputStream(p)) {
+            byte[] h = in.readNBytes(12);
+            if (h.length < 12) return "empty file";
+            String a = new String(h, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1);
+            String b = new String(h, 4, 4, java.nio.charset.StandardCharsets.ISO_8859_1);
+            if (b.equals("ftyp")) return "M4A/MP4";
+            if (a.equals("OggS")) return "OGG";
+            if (a.equals("RIFF")) return "WAV";
+            if (a.equals("fLaC")) return "FLAC";
+            return null;
+        } catch (IOException e) {
+            return e.getMessage();
+        }
+    }
 
     private AudioEngine() { }
 
@@ -85,6 +118,14 @@ public final class AudioEngine {
 
     private boolean play(Track t, List<Track> ctx, long startMs, boolean remember) {
         if (t == null) return false;
+        String bad = wrongFormat(t.path);
+        if (bad != null) {
+            error = "Это не MP3 / not an MP3 (" + bad + "): " + t.name;
+            LiquidMusic.LOG.warn("{}: {}", t.id, error);
+            return false;
+        }
+        LiquidMusic.LOG.info("Playing {}", t.id);
+        reported = false;
         Config cfg = Config.get();
         synchronized (lock) {
             boolean audible = false;
@@ -94,6 +135,7 @@ public final class AudioEngine {
                 s = new Stream(t, startMs);
             } catch (IOException | RuntimeException e) {
                 LiquidMusic.LOG.warn("Cannot open {}", t.path, e);
+                error = "Cannot open " + t.name + ": " + e;
                 return false;
             }
             float fade = audible ? Math.max(0.05f, cfg.crossfade) : 0.3f;
@@ -181,6 +223,7 @@ public final class AudioEngine {
     /** next 20 ms mono frame (960 samples, 48 kHz) for voice chat, or null if there is none */
     public short[] pollVoice() {
         lastVoicePoll = System.nanoTime();
+        voicePolls++;
         short[] f = voiceQ.poll();
         if (f != null) voiceSize.decrementAndGet();
         return f;
@@ -225,6 +268,12 @@ public final class AudioEngine {
                 }
 
                 Track ended = produce(mix);
+                Stream m = main;
+                if (!reported && m != null && m.consumed > RATE * 3L) {
+                    reported = true;
+                    LiquidMusic.LOG.info("Sound check: {} volume={} master={}", diagnostics(), c.localVolume, masterVolume());
+                }
+                if (ended != null && m != null && m.consumed == 0) error = "MP3 не читается / cannot decode: " + ended.name;
 
                 if (localOn && local.queued() < 10) local.push(mix, c.localVolume * masterVolume());
                 if (voiceOn) offerVoice(mix, c.voiceVolume);
@@ -236,6 +285,7 @@ public final class AudioEngine {
                 return;
             } catch (Throwable t) {
                 LiquidMusic.LOG.warn("Audio loop error", t);
+                error = "Audio: " + t;
                 try { Thread.sleep(200); } catch (InterruptedException e) { return; }
             }
         }
@@ -332,6 +382,7 @@ public final class AudioEngine {
                     in[(inFrames + i) * 2 + 1] = r;
                 }
                 inFrames += n;
+                I.decoded++;
             }
         }
 
@@ -386,6 +437,7 @@ public final class AudioEngine {
             if (!tried) {
                 tried = true;
                 try {
+                    AL10.alGetError();          // forget errors left by the game, they are not ours
                     source = AL10.alGenSources();
                     AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
                     AL10.alSource3f(source, AL10.AL_POSITION, 0, 0, 0);

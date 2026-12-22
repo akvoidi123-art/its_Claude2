@@ -187,10 +187,14 @@ public final class PlayerScreen extends Screen {
         inter = phase == Phase.IDLE || (phase == Phase.OPENING && p > 0.8f);
 
         hits.clear();
+        String problem = engine.takeError();
+        if (problem != null) toast(problem);
         curTip = null;
         clip = null;
         scrollShown += (scroll - scrollShown) * Math.min(1, dt * 14);
 
+        float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        Draw.K = gs * sc;
         g.pose().pushMatrix();
         g.pose().translate(px, py);
         g.pose().scale(sc, sc);
@@ -208,6 +212,7 @@ public final class PlayerScreen extends Screen {
         inter = saved;
         if (popup) drawPopup(g);
         g.pose().popMatrix();
+        Draw.K = gs;
 
         // tooltip in screen coordinates, shown after the mouse rests on a button for a moment
         if (curTip != null && curTip.equals(lastTip)) tipTime += dt; else tipTime = 0;
@@ -823,6 +828,8 @@ public final class PlayerScreen extends Screen {
         textButton("refresh", 20 + bw + 8, y + 4, bw, 28, t("refresh"), Library::refresh, t("tip_refresh"));
         y += 40;
         Draw.text(g, Draw.ellipsize(t("folder_is") + " " + Library.dir(), W - 40), 20, y, white(0.4f));
+        y += 16;
+        Draw.text(g, "Проверка звука / sound check: " + engine.diagnostics(), 20, y, white(0.6f));
         y += 16;
 
         contentH = y - start + 6;

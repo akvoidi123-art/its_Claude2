@@ -2,11 +2,34 @@ package ru.liquidmusic;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.GuiGraphics;
 
 /** Drawing helpers: anti-aliased rounded rectangles, glass panels and the little icons (all made of rectangles). */
 final class Draw {
     private Draw() { }
+
+    /** screen pixels per unit of the current transform; shapes are drawn at this resolution */
+    static float K = 1;
+    private static int pen = 1;            // thickness of thin lines, in screen pixels
+
+    private interface Shape { void draw(float k); }
+
+    private static void hi(GuiGraphics g, Shape sh) {
+        float k = K;
+        if (k <= 1.01f) { sh.draw(1); return; }
+        int oldPen = pen;
+        K = 1;
+        pen = Math.max(1, Math.round(k * 0.7f));
+        g.pose().pushMatrix();
+        g.pose().scale(1f / k, 1f / k);
+        sh.draw(k);
+        g.pose().popMatrix();
+        K = k;
+        pen = oldPen;
+    }
 
     static float clamp(float v, float a, float b) { return v < a ? a : Math.min(v, b); }
 
@@ -40,6 +63,10 @@ final class Draw {
 
     /** filled rounded rectangle with a vertical gradient from c0 (top) to c1 (bottom) */
     static void rrect(GuiGraphics g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
+        hi(g, k -> rrectRaw(g, fx * k, fy * k, fw * k, fh * k, fr * k, c0, c1));
+    }
+
+    private static void rrectRaw(GuiGraphics g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
         int x0 = Math.round(fx), y0 = Math.round(fy), x1 = Math.round(fx + fw), y1 = Math.round(fy + fh);
         int w = x1 - x0, h = y1 - y0;
         if (w <= 0 || h <= 0 || ((c0 >>> 24) == 0 && (c1 >>> 24) == 0)) return;
@@ -78,6 +105,14 @@ final class Draw {
 
     /** 1px outline of a rounded rectangle, gradient from c0 (top) to c1 (bottom) */
     static void outline(GuiGraphics g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
+        hi(g, k -> outlineRaw(g, fx * k, fy * k, fw * k, fh * k, fr * k, c0, c1));
+    }
+
+    private static void outlineRaw(GuiGraphics g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
+        for (int i = 0; i < pen; i++) outlineOne(g, fx + i, fy + i, fw - 2 * i, fh - 2 * i, Math.max(1, fr - i), c0, c1);
+    }
+
+    private static void outlineOne(GuiGraphics g, float fx, float fy, float fw, float fh, float fr, int c0, int c1) {
         int x0 = Math.round(fx), y0 = Math.round(fy), x1 = Math.round(fx + fw), y1 = Math.round(fy + fh);
         int w = x1 - x0, h = y1 - y0;
         if (w <= 2 || h <= 2) return;
@@ -107,12 +142,18 @@ final class Draw {
 
     // ---------------------------------------------------------------- text
 
-    static void text(GuiGraphics g, String s, float x, float y, int argb) {
-        if ((argb >>> 24) < 4) return;
-        g.drawString(font(), s, Math.round(x), Math.round(y), argb, false);
+    private static final FontDescription UI_FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("liquid_music", "ui"));
+
+    private static Component styled(String s) {
+        return Component.literal(s).withStyle(st -> st.withFont(UI_FONT));
     }
 
-    static int width(String s) { return font().width(s); }
+    static void text(GuiGraphics g, String s, float x, float y, int argb) {
+        if ((argb >>> 24) < 4) return;
+        g.drawString(font(), styled(s), Math.round(x), Math.round(y), argb, false);
+    }
+
+    static int width(String s) { return font().width(styled(s)); }
 
     static void textCentered(GuiGraphics g, String s, float cx, float y, int argb) {
         text(g, s, cx - width(s) / 2f, y, argb);
@@ -145,27 +186,47 @@ final class Draw {
     }
 
     static void play(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> playRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void playRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         tri(g, cx - s * 0.32f, cy, s * 0.8f, s, true, col);
     }
 
     static void pause(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> pauseRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void pauseRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         float bw = Math.max(2, s * 0.28f), h = s * 0.95f, gap = Math.max(2, s * 0.22f);
         rrect(g, cx - gap / 2f - bw, cy - h / 2f, bw, h, bw / 2f, col);
         rrect(g, cx + gap / 2f, cy - h / 2f, bw, h, bw / 2f, col);
     }
 
     static void next(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> nextRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void nextRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         tri(g, cx - s * 0.46f, cy, s * 0.7f, s * 0.9f, true, col);
         g.fill(Math.round(cx + s * 0.28f), Math.round(cy - s * 0.45f), Math.round(cx + s * 0.28f) + Math.max(2, Math.round(s * 0.18f)), Math.round(cy + s * 0.45f), col);
     }
 
     static void prev(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> prevRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void prevRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         tri(g, cx - s * 0.24f, cy, s * 0.7f, s * 0.9f, false, col);
         int bw = Math.max(2, Math.round(s * 0.18f));
         g.fill(Math.round(cx - s * 0.28f) - bw, Math.round(cy - s * 0.45f), Math.round(cx - s * 0.28f), Math.round(cy + s * 0.45f), col);
     }
 
     static void gear(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> gearRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void gearRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         float R = s * 0.34f, r = s * 0.16f;
         int icx = Math.round(cx), icy = Math.round(cy);
         int ri = (int) Math.ceil(R);
@@ -190,17 +251,29 @@ final class Draw {
     }
 
     static void grid(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> gridRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void gridRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         float q = s * 0.4f, gap = s * 0.12f;
         for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
             rrect(g, cx - q - gap / 2f + j * (q + gap), cy - q - gap / 2f + i * (q + gap), q, q, Math.max(1, q * 0.28f), col);
     }
 
     static void list(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> listRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void listRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         float h = Math.max(2, s * 0.16f), w = s * 0.9f;
         for (int i = -1; i <= 1; i++) rrect(g, cx - w / 2f, cy + i * s * 0.3f - h / 2f, w, h, h / 2f, col);
     }
 
     static void playlist(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> playlistRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void playlistRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         float h = Math.max(2, s * 0.15f);
         for (int i = -1; i <= 1; i++) rrect(g, cx - s * 0.46f, cy + i * s * 0.3f - h / 2f, s * (i == 1 ? 0.4f : 0.7f), h, h / 2f, col);
         float d = s * 0.3f;
@@ -209,21 +282,33 @@ final class Draw {
     }
 
     static void plus(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> plusRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void plusRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         float t = Math.max(2, s * 0.17f);
         rrect(g, cx - s * 0.4f, cy - t / 2f, s * 0.8f, t, t / 2f, col);
         rrect(g, cx - t / 2f, cy - s * 0.4f, t, s * 0.8f, t / 2f, col);
     }
 
     static void line(GuiGraphics g, float x0, float y0, float x1, float y1, int col) {
+        hi(g, k -> lineRaw(g, x0 * k, y0 * k, x1 * k, y1 * k, col));
+    }
+
+    private static void lineRaw(GuiGraphics g, float x0, float y0, float x1, float y1, int col) {
         int n = (int) Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
         for (int i = 0; i <= n; i++) {
             float t = n == 0 ? 0 : (float) i / n;
             int x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t);
-            g.fill(x, y, x + 1, y + 1, col);
+            g.fill(x, y, x + pen, y + pen, col);
         }
     }
 
     static void cross(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> crossRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void crossRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         line(g, cx - s * 0.3f, cy - s * 0.3f, cx + s * 0.3f, cy + s * 0.3f, col);
         line(g, cx - s * 0.3f, cy + s * 0.3f, cx + s * 0.3f, cy - s * 0.3f, col);
         line(g, cx - s * 0.3f + 1, cy - s * 0.3f, cx + s * 0.3f + 1, cy + s * 0.3f, col);
@@ -231,6 +316,10 @@ final class Draw {
     }
 
     static void back(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> backRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void backRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         for (int k = 0; k < 2; k++) {
             line(g, cx + s * 0.18f + k, cy - s * 0.34f, cx - s * 0.2f + k, cy, col);
             line(g, cx - s * 0.2f + k, cy, cx + s * 0.18f + k, cy + s * 0.34f, col);
@@ -238,6 +327,10 @@ final class Draw {
     }
 
     static void shuffle(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> shuffleRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void shuffleRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         line(g, cx - s * 0.42f, cy - s * 0.25f, cx + s * 0.3f, cy + s * 0.25f, col);
         line(g, cx - s * 0.42f, cy + s * 0.25f, cx + s * 0.3f, cy - s * 0.25f, col);
         tri(g, cx + s * 0.22f, cy + s * 0.25f, s * 0.24f, s * 0.3f, true, col);
@@ -245,7 +338,11 @@ final class Draw {
     }
 
     static void repeat(GuiGraphics g, float cx, float cy, float s, int col) {
-        float w = s * 0.86f, h = s * 0.56f, t = 1;
+        hi(g, k -> repeatRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void repeatRaw(GuiGraphics g, float cx, float cy, float s, int col) {
+        float w = s * 0.86f, h = s * 0.56f, t = pen;
         g.fill(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(cx + w / 2 - s * 0.2f), Math.round(cy - h / 2 + t), col);
         g.fill(Math.round(cx - w / 2), Math.round(cy + h / 2 - t), Math.round(cx + w / 2), Math.round(cy + h / 2), col);
         g.fill(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(cx - w / 2 + t), Math.round(cy + h / 2), col);
@@ -254,17 +351,25 @@ final class Draw {
     }
 
     static void mic(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> micRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void micRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         float bw = s * 0.32f, bh = s * 0.52f;
         rrect(g, cx - bw / 2, cy - s * 0.46f, bw, bh, bw / 2, col);
         int y = Math.round(cy + s * 0.12f);
-        g.fill(Math.round(cx - s * 0.3f), Math.round(cy - s * 0.08f), Math.round(cx - s * 0.3f) + 1, y, col);
-        g.fill(Math.round(cx + s * 0.3f) - 1, Math.round(cy - s * 0.08f), Math.round(cx + s * 0.3f), y, col);
-        g.fill(Math.round(cx - s * 0.3f), y, Math.round(cx + s * 0.3f), y + 1, col);
-        g.fill(Math.round(cx) , y, Math.round(cx) + 1, Math.round(cy + s * 0.4f), col);
-        g.fill(Math.round(cx - s * 0.2f), Math.round(cy + s * 0.4f), Math.round(cx + s * 0.2f), Math.round(cy + s * 0.4f) + 1, col);
+        g.fill(Math.round(cx - s * 0.3f), Math.round(cy - s * 0.08f), Math.round(cx - s * 0.3f) + pen, y, col);
+        g.fill(Math.round(cx + s * 0.3f) - pen, Math.round(cy - s * 0.08f), Math.round(cx + s * 0.3f), y, col);
+        g.fill(Math.round(cx - s * 0.3f), y, Math.round(cx + s * 0.3f), y + pen, col);
+        g.fill(Math.round(cx) , y, Math.round(cx) + pen, Math.round(cy + s * 0.4f), col);
+        g.fill(Math.round(cx - s * 0.2f), Math.round(cy + s * 0.4f), Math.round(cx + s * 0.2f), Math.round(cy + s * 0.4f) + pen, col);
     }
 
     static void heart(GuiGraphics g, float cx, float cy, float s, int col) {
+        hi(g, k -> heartRaw(g, cx * k, cy * k, s * k, col));
+    }
+
+    private static void heartRaw(GuiGraphics g, float cx, float cy, float s, int col) {
         int n = Math.max(6, Math.round(s));
         float half = n / 2f;
         int x0 = Math.round(cx - half), y0 = Math.round(cy - half);

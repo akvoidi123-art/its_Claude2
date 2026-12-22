@@ -20,6 +20,8 @@ public class SmokeTest implements FabricClientGameTest {
         } catch (Exception e) {
             throw new AssertionError(e);
         }
+        ctx.getInput().resizeWindow(1920, 1080);
+        ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeGui(); });
         ctx.runOnClient(mc -> { Config.get().lang = "ru"; Library.refresh(); });
         ctx.waitTicks(100);
         ctx.runOnClient(mc -> AudioEngine.I.play(Library.tracks().get(1), Library.tracks()));
@@ -27,7 +29,7 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.waitTicks(150);
         ctx.takeScreenshot("list");
         System.out.println("SMOKE tracks=" + Library.tracks().size() + " playing=" + AudioEngine.I.isPlaying()
-                + " pos=" + AudioEngine.I.positionMs() + " speakerBuffers=" + AudioEngine.I.localBuffers());
+                + " pos=" + AudioEngine.I.positionMs() + " speakerBuffers=" + AudioEngine.I.localBuffers() + " " + AudioEngine.I.diagnostics());
         ctx.runOnClient(mc -> Config.get().grid = true);
         ctx.waitTicks(60);
         ctx.takeScreenshot("grid");

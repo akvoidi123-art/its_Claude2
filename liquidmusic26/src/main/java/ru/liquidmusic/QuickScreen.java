@@ -115,6 +115,8 @@ public final class QuickScreen extends Screen {
         lmy = (my - py) / sc + H / 2f;
         int accent = cfg.accent & 0xFFFFFF;
 
+        float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        Draw.K = gs * sc;
         g.pose().pushMatrix();
         g.pose().translate(px, py);
         g.pose().scale(sc, sc);
@@ -153,6 +155,7 @@ public final class QuickScreen extends Screen {
             Draw.textRight(g, "", W - 20, y + 9, 0);
         }
         g.pose().popMatrix();
+        Draw.K = gs;
     }
 
     private int rowAt() {
