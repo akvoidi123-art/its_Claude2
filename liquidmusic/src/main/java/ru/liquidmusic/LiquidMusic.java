@@ -41,7 +41,7 @@ public class LiquidMusic implements ClientModInitializer {
             if (mc.screen == null) mc.setScreen(new PlayerScreen());
         }
         while (quickKey.consumeClick()) {
-            if (mc.screen == null) AudioEngine.I.next();
+            if (mc.screen == null) mc.setScreen(new QuickScreen());
         }
     }
 }

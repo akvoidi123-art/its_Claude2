@@ -283,4 +283,18 @@ final class Draw {
             }
         }
     }
+
+    /** the liquid glass panel background, size w x h at the origin of the current transform */
+    static void glassPanel(GuiGraphics g, int w, int h, float a, float op, float corner, int accent, float time) {
+        float R = corner + 6;
+        for (int i = 1; i <= 4; i++) rrect(g, -i * 2, -i * 2 + 4, w + i * 4, h + i * 4, R + i * 2, rgba(0x000000, 0.045f * a));
+        rrect(g, 0, 0, w, h, R, rgba(0x2C3E63, (0.30f + 0.40f * op) * a), rgba(0x0F1626, (0.38f + 0.50f * op) * a));
+        rrect(g, 0, 0, w, h * 0.5f, R, rgba(0xFFFFFF, 0.17f * a), rgba(0xFFFFFF, 0f));
+        rrect(g, 0, h * 0.68f, w, h * 0.32f, R, rgba(accent, 0f), rgba(accent, 0.12f * a));
+        outline(g, 0, 0, w, h, R, rgba(0xFFFFFF, 0.6f * a), rgba(0xFFFFFF, 0.14f * a));
+        outline(g, 1, 1, w - 2, h - 2, R - 1, rgba(0xFFFFFF, 0.10f * a), rgba(0xFFFFFF, 0.02f * a));
+        float gx = R + ((time * 40f) % (w * 1.6f)) - w * 0.3f;
+        float x0 = Math.max(R, gx), x1 = Math.min(w - R, gx + 46);
+        if (x1 > x0) rrect(g, x0, 2, x1 - x0, 2, 1, rgba(0xFFFFFF, 0.55f * a));
+    }
 }

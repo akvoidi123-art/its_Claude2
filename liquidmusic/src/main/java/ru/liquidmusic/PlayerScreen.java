@@ -874,8 +874,7 @@ public final class PlayerScreen extends Screen {
             else if (!insidePanel) startClose();
             return true;
         }
-        if (h.click == null || !(h.tip == null && false)) { /* keep going */ }
-        searchFocus = h.drag == null && h.click != null && isSearchHit(h);
+        searchFocus = false;                                  // the search field turns it back on in its own click
         if (h.drag != null) {
             dragging = h;
             dragId = dragIdFor.get(h);
@@ -883,10 +882,6 @@ public final class PlayerScreen extends Screen {
         }
         if (h.click != null) h.click.run();
         return true;
-    }
-
-    private boolean isSearchHit(Hit h) {
-        return page == Page.MAIN && h.y == 12 && h.h == 30 && h.x == 116;
     }
 
     @Override
