@@ -9,7 +9,8 @@
   "environment": "client",
   "icon": "assets/liquid_music/icon.png",
   "entrypoints": {
-    "client": ["ru.liquidmusic.LiquidMusic"]
+    "client": ["ru.liquidmusic.LiquidMusic"],
+    "voicechat": ["ru.liquidmusic.VoiceBridge"]
   },
   "suggests": { "voicechat": "*" },
   "depends": { "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
