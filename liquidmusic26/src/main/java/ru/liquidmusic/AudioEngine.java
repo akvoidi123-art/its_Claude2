@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundSource;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.ALC10;
 
 import java.io.IOException;
 import java.nio.ShortBuffer;
@@ -42,7 +43,8 @@ public final class AudioEngine {
     private volatile long lastVoicePoll;
     private final Local local = new Local();
     private volatile String error;            // shown to the player once
-    private volatile long decoded, voicePolls;
+    private volatile long decoded, voicePolls, voiceSent;
+    private volatile long lastVoiceSent;
     private boolean reported;
 
     /** the last problem, or null; reading clears it */
@@ -55,7 +57,7 @@ public final class AudioEngine {
     /** one line describing where the sound goes, for the settings page and the log */
     String diagnostics() {
         return "mp3=" + decoded + " speakers=" + (local.tried ? (local.ok ? "ok:" + local.pushed : "FAIL") : "-")
-                + " voicechat=" + voicePolls;
+                + " voicechat=" + voicePolls + " sent=" + voiceSent;
     }
 
     /** says why a file cannot be an MP3, or null if it looks fine */
@@ -225,13 +227,27 @@ public final class AudioEngine {
         lastVoicePoll = System.nanoTime();
         voicePolls++;
         short[] f = voiceQ.poll();
-        if (f != null) voiceSize.decrementAndGet();
+        if (f != null) {
+            voiceSize.decrementAndGet();
+            voiceSent++;
+            lastVoiceSent = System.nanoTime();
+        }
         return f;
     }
 
     private boolean voiceAlive() {
         return System.nanoTime() - lastVoicePoll < 1_000_000_000L;
     }
+
+    /** translation key that says whether the music is reaching voice chat right now */
+    String voiceStatus() {
+        if (!Config.get().voice) return "vc_off";
+        if (!voiceAlive()) return "vc_no_mic";
+        return System.nanoTime() - lastVoiceSent < 1_000_000_000L ? "vc_sending" : "vc_ready";
+    }
+
+    /** how many times the speaker output had to be rebuilt, for tests */
+    int localRebuilds() { return local.rebuilds; }
 
     // ------------------------------------------------------------------ mixer thread
 
@@ -422,22 +438,51 @@ public final class AudioEngine {
         private final java.util.List<Integer> owned = new ArrayList<>();
 
         volatile int pushed;              // buffers sent to the speakers, for tests
+        volatile int rebuilds;
+
+        // written into our source: after the game restarts its sound system the same id may belong
+        // to one of the game's sources, and this is how we tell them apart
+        private static final float MARK = 12345.25f;
+        private long context;
+        private long retryAt, lastPush, lastProgress;
+
+        private boolean stillOurs() {
+            return ALC10.alcGetCurrentContext() == context && AL10.alIsSource(source)
+                    && AL10.alGetSourcef(source, AL10.AL_MAX_DISTANCE) == MARK;
+        }
+
+        /** forgets the source; it is rebuilt on the next chunk */
+        private void reset(boolean delete) {
+            if (delete) {
+                AL10.alSourceStop(source);
+                AL10.alSourcei(source, AL10.AL_BUFFER, 0);
+                AL10.alDeleteSources(source);
+                for (int b : owned) AL10.alDeleteBuffers(b);
+                AL10.alGetError();
+            }
+            tried = false;
+            free.clear();
+            owned.clear();
+            queued = 0;
+            rebuilds++;
+        }
 
         boolean usable() {
-            // the game recreates its sound system on device changes: our source dies with it
-            if (tried && ok && !AL10.alIsSource(source)) {
-                tried = false;
-                free.clear();
-                queued = 0;
-            }
+            // the game recreates its sound system when the output device changes (headphones off, etc.)
+            if (tried && ok && !stillOurs()) reset(false);
+            if (tried && !ok && System.nanoTime() > retryAt) tried = false;
             if (!tried) {
                 tried = true;
                 try {
+                    context = ALC10.alcGetCurrentContext();
+                    if (context == 0) throw new IllegalStateException("no sound device");
                     AL10.alGetError();          // forget errors left by the game, they are not ours
                     source = AL10.alGenSources();
                     AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
                     AL10.alSource3f(source, AL10.AL_POSITION, 0, 0, 0);
                     AL10.alSourcef(source, AL10.AL_ROLLOFF_FACTOR, 0);
+                    AL10.alSourcef(source, AL10.AL_MAX_DISTANCE, MARK);
+                    lastPush = 0;
                     owned.clear();
                     for (int i = 0; i < 12; i++) owned.add(AL10.alGenBuffers());
                     free.addAll(owned);
@@ -447,6 +492,7 @@ public final class AudioEngine {
                     LiquidMusic.LOG.warn("Local playback through OpenAL is not available", t);
                     ok = false;
                 }
+                if (!ok) retryAt = System.nanoTime() + 2_000_000_000L;
             }
             return ok;
         }
@@ -458,6 +504,7 @@ public final class AudioEngine {
 
         private void reclaim() {
             int done = AL10.alGetSourcei(source, AL10.AL_BUFFERS_PROCESSED);
+            if (done > 0) lastProgress = System.nanoTime();
             while (done-- > 0) {
                 free.add(AL10.alSourceUnqueueBuffers(source));
                 queued--;
@@ -466,7 +513,15 @@ public final class AudioEngine {
 
         void push(float[] mix, float gain) {
             try {
+                long now = System.nanoTime();
+                if (now - lastPush > 500_000_000L) lastProgress = now;   // first chunk, or after a pause
+                lastPush = now;
                 reclaim();
+                // the device can die without the game noticing: nothing gets played any more
+                if (queued >= 3 && now - lastProgress > 1_500_000_000L) {
+                    reset(true);
+                    return;
+                }
                 // a source that ran dry is STOPPED and reports every queued buffer as already played,
                 // so it has to be rewound before new buffers can pile up and playback can start again
                 if (AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) == AL10.AL_STOPPED) {
@@ -492,8 +547,9 @@ public final class AudioEngine {
                     AL10.alSourcePlay(source);
                 }
             } catch (Throwable t) {
-                LiquidMusic.LOG.warn("OpenAL error, local playback disabled", t);
+                LiquidMusic.LOG.warn("OpenAL error, retrying local playback", t);
                 ok = false;
+                retryAt = System.nanoTime() + 2_000_000_000L;
             }
         }
     }

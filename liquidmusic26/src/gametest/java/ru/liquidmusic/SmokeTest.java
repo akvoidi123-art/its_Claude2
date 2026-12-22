@@ -56,6 +56,15 @@ public class SmokeTest implements FabricClientGameTest {
             if (AudioEngine.I.current() != before || played < real * 0.8 || played > real * 1.2)
                 throw new AssertionError("wrong speed after pause: " + played + " of " + real);
         }
+        // the game restarts its sound system when the output device changes: the music has to survive that
+        int rebuilds = AudioEngine.I.localRebuilds();
+        ctx.runOnClient(mc -> mc.getSoundManager().reload());
+        sleep(1500);
+        int afterReload = AudioEngine.I.localBuffers();
+        sleep(3000);
+        int more = AudioEngine.I.localBuffers() - afterReload;
+        System.out.println("SMOKE reload rebuilds=" + (AudioEngine.I.localRebuilds() - rebuilds) + " buffers=" + more);
+        if (more < 100) throw new AssertionError("speakers stayed silent after a sound restart: " + more);
         ctx.runOnClient(mc -> Config.get().grid = true);
         ctx.waitTicks(60);
         ctx.takeScreenshot("grid");

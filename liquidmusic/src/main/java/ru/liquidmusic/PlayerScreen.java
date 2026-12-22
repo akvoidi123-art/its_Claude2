@@ -1,5 +1,6 @@
 package ru.liquidmusic;
 
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -802,6 +803,7 @@ public final class PlayerScreen extends Screen {
 
         y = toggleRow(g, "lo", t("s_local"), t("tip_local"), x0, cx, y, rowH, cfg.local, () -> { cfg.local = !cfg.local; Config.save(); });
         y = sliderRow(g, "lv", t("s_local_vol"), t("tip_local_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.localVolume, v -> cfg.localVolume = v, v -> Math.round(v * 100) + "%");
+        y = sliderRow(g, "gv", t("s_game_vol"), t("tip_game_vol"), x0, cx, cw, y, rowH, 0f, 1f, gameVolume(), this::setGameVolume, v -> Math.round(v * 100) + "%");
         y = toggleRow(g, "vo", t("s_voice"), t("tip_voice"), x0, cx, y, rowH, cfg.voice, () -> { cfg.voice = !cfg.voice; Config.save(); });
         y = sliderRow(g, "vv", t("s_voice_vol"), t("tip_voice_vol"), x0, cx, cw, y, rowH, 0f, 1f, cfg.voiceVolume, v -> cfg.voiceVolume = v, v -> Math.round(v * 100) + "%");
         y = sliderRow(g, "cf", t("s_cross"), t("tip_cross"), x0, cx, cw, y, rowH, 0f, 4f, cfg.crossfade, v -> cfg.crossfade = v, v -> String.format(Locale.ROOT, "%.1f", v) + t("sec"));
@@ -814,6 +816,8 @@ public final class PlayerScreen extends Screen {
         y += 16;
         Draw.text(g, "Проверка звука / sound check: " + engine.diagnostics(), 20, y, white(0.6f));
         y += 16;
+        Draw.text(g, Draw.ellipsize(t(engine.voiceStatus()), W - 40), 20, y, white(0.6f));
+        y += 16;
 
         contentH = y - start + 6;
         clip = oc;
@@ -825,6 +829,23 @@ public final class PlayerScreen extends Screen {
             float ty = top + (vh - th) * (scrollShown / maxScroll);
             Draw.rrect(g, W - 11, ty, 3, th, 1.5f, white(0.35f));
         }
+    }
+
+    private static float gameVolume() {
+        return Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.MASTER);
+    }
+
+    private void setGameVolume(float v) {
+        Minecraft.getInstance().options.getSoundSourceOptionInstance(SoundSource.MASTER).set((double) v);
+        gameVolumeChanged = true;
+    }
+
+    private boolean gameVolumeChanged;
+
+    @Override
+    public void removed() {
+        if (gameVolumeChanged) Minecraft.getInstance().options.save();
+        super.removed();
     }
 
     private float sliderRow(GuiGraphics g, String id, String label, String tip, float x0, float cx, float cw, float y, float rowH,

@@ -71,6 +71,12 @@ final class I18n {
         a("lang_auto", "Авто", "Auto");
         a("s_local", "Я слышу музыку", "I hear the music");
         a("tip_local", "Играть музыку в твоих наушниках", "Play the music to you");
+        a("s_game_vol", "Громкость игры", "Game volume");
+        a("tip_game_vol", "Общая громкость Minecraft, от неё зависит и музыка у тебя", "Minecraft master volume, your music depends on it");
+        a("vc_off", "Войс чат: передача музыки выключена", "Voice chat: music sharing is off");
+        a("vc_no_mic", "Войс чат: не подключён, выключен или нет микрофона", "Voice chat: not connected, disabled or no microphone");
+        a("vc_ready", "Войс чат: готов, включи трек", "Voice chat: ready, play a track");
+        a("vc_sending", "Войс чат: музыка уходит вместе с микрофоном", "Voice chat: music is being sent with your mic");
         a("s_local_vol", "Громкость для меня", "My volume");
         a("tip_local_vol", "Громкость музыки у тебя", "Music volume for you");
         a("s_voice", "Слышат в войс чате", "Heard in voice chat");
