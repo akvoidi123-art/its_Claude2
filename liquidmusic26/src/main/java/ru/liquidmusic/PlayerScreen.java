@@ -153,8 +153,19 @@ public final class PlayerScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float pt) { }
 
+    private static long renderNs, renderCount;
+
+    static double averageRenderMs() { return renderCount == 0 ? 0 : renderNs / 1e6 / renderCount; }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float pt) {
+        long begin = System.nanoTime();
+        drawFrame(g, mx, my);
+        renderNs += System.nanoTime() - begin;
+        renderCount++;
+    }
+
+    private void drawFrame(GuiGraphicsExtractor g, int mx, int my) {
         long now = System.nanoTime();
         float dt = lastNs == 0 ? 0.016f : Math.min(0.05f, (now - lastNs) / 1e9f);
         lastNs = now;

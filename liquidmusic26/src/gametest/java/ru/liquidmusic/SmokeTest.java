@@ -28,6 +28,18 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.setScreen(PlayerScreen::new);
         ctx.waitTicks(150);
         ctx.takeScreenshot("list");
+        System.out.println("SMOKE renderMs=" + PlayerScreen.averageRenderMs());
+        // press the pause/play button the way the player does, twice, and watch the clock
+        for (int round = 1; round <= 2; round++) {
+            ctx.runOnClient(mc -> AudioEngine.I.toggle());
+            ctx.waitTicks(60);
+            ctx.runOnClient(mc -> AudioEngine.I.toggle());
+            long pos0 = AudioEngine.I.positionMs(), t0 = System.nanoTime();
+            String track0 = AudioEngine.I.current().id;
+            ctx.waitTicks(100);
+            System.out.println("SMOKE resume" + round + " musicMs=" + (AudioEngine.I.positionMs() - pos0)
+                    + " realMs=" + (System.nanoTime() - t0) / 1_000_000 + " sameTrack=" + track0.equals(AudioEngine.I.current().id));
+        }
         System.out.println("SMOKE tracks=" + Library.tracks().size() + " playing=" + AudioEngine.I.isPlaying()
                 + " pos=" + AudioEngine.I.positionMs() + " speakerBuffers=" + AudioEngine.I.localBuffers() + " " + AudioEngine.I.diagnostics());
         ctx.runOnClient(mc -> AudioEngine.I.toggle());
