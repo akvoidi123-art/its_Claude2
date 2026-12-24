@@ -1,0 +1,43 @@
+name: freeaim-recon
+on:
+  push:
+    branches: [freeaim]
+    paths: ['.github/workflows/freeaim-recon.yml']
+permissions:
+  contents: write
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Dump signatures
+        run: |
+          set -u
+          out=$PWD/recon; mkdir -p $out
+          for u in https://maven.isxander.dev/releases/dev/isxander/yet-another-config-lib/maven-metadata.xml https://maven.terraformersmc.com/releases/com/terraformersmc/modmenu/maven-metadata.xml; do echo "== $u"; curl -s $u | grep '<version>' | tail -60; done > $out/versions.txt
+          for v in 1.21.11 26.1.2; do
+            d=/tmp/r$v; cp -r $([ $v = 26.1.2 ] && echo liquidmusic26 || echo bowcart) $d; rm -rf $d/src; chmod +x $d/gradlew
+            printf '\ntasks.register("cp") { doLast { sourceSets.main.compileClasspath.files.each { println "CP " + it } } }\n' >> $d/build.gradle
+            (cd $d && ./gradlew cp -q --no-daemon) > /tmp/cp$v.txt 2>&1 || tail -40 /tmp/cp$v.txt > $out/err$v.txt
+            CP=$(grep '^CP ' /tmp/cp$v.txt | cut -c4- | tr '\n' ':')
+            J=/usr/lib/jvm; 
+            for c in client.renderer.GameRenderer client.player.LocalPlayer client.gui.Gui client.MouseHandler com.mojang.blaze3d.platform.InputConstants client.renderer.ItemInHandRenderer world.entity.projectile.Projectile world.entity.projectile.ProjectileUtil world.entity.projectile.FishingHook world.item.CrossbowItem world.item.Item client.Camera client.gui.GuiGraphics client.gui.GuiGraphicsExtractor com.mojang.blaze3d.platform.Window client.Options client.Minecraft; do
+              case $c in com.*) n=$c;; *) n=net.minecraft.$c;; esac
+              echo "######## $n"; javap -p -s -cp "$CP" $n 2>&1
+            done > $out/sig$v.txt
+            { javap -p -c -cp "$CP" net.minecraft.client.renderer.GameRenderer | grep -B3 -A90 -E ' (void pick|.*pick)\(.*\);$' 
+              javap -p -c -cp "$CP" net.minecraft.client.player.LocalPlayer | grep -A90 -E ' (raycastHitResult|pick)\(.*\);$'
+              javap -p -c -cp "$CP" net.minecraft.client.gui.Gui | grep -A120 -E ' (renderCrosshair|extractCrosshair)\(.*\);$'
+              javap -p -c -cp "$CP" net.minecraft.client.MouseHandler | grep -A80 -E ' (turnPlayer|handleAccumulatedMovement)\(.*\);$'
+              javap -p -c -cp "$CP" net.minecraft.client.renderer.ItemInHandRenderer | grep -A30 -E ' (renderHandsWithItems|submitHandsWithItems|renderItemInHand|submitArmWithItem|renderArmWithItem)\(.*\);$'
+            } > $out/code$v.txt 2>&1
+            for j in $(echo "$CP" | tr ':' '\n' | grep -E 'fabric-(rendering|lifecycle|networking|key)'); do echo "## $j"; unzip -Z1 $j | grep -E 'client.*(Hud|Level|World|Connection|Lifecycle|KeyMapping|KeyBinding).*class$'; done > $out/api$v.txt
+          done
+      - name: Commit result
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add recon; git commit -qm "freeaim: recon output"; git push -q origin HEAD:freeaim
