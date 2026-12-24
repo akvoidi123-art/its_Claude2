@@ -16,7 +16,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Dump signatures
         run: |
-          set -u
+          set +e
           out=$PWD/recon; mkdir -p $out
           for u in https://maven.isxander.dev/releases/dev/isxander/yet-another-config-lib/maven-metadata.xml https://maven.terraformersmc.com/releases/com/terraformersmc/modmenu/maven-metadata.xml; do echo "== $u"; curl -s $u | grep '<version>' | tail -60; done > $out/versions.txt
           for v in 1.21.11 26.1.2; do
