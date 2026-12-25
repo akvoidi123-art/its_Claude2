@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "fcanudo.freeaim.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["MouseMixin", "CursorLockMixin", "LocalPlayerMixin", "ItemMixin", "ProjectileMixin", "CrossbowItemMixin", "FishingHookMixin", "HandMixin", "GuiMixin", "GameRendererAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}
