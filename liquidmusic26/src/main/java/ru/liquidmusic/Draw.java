@@ -69,6 +69,8 @@ final class Draw {
 
     private static final Map<String, Identifier> CACHE = new HashMap<>();
 
+    static int textureCount() { return CACHE.size(); }
+
     private interface Coverage { boolean inside(float x, float y); }
 
     /** a white texture whose alpha is the (anti-aliased) shape; made once and kept */

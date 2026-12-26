@@ -111,6 +111,7 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> Hud.testAge(age));
             ctx.takeScreenshot(names[i]);
         }
+        System.out.println("SMOKE perf textures=" + Draw.textureCount() + " renderMs=" + PlayerScreen.averageRenderMs());
         ctx.setScreen(QuickScreen::new);
         ctx.waitTicks(150);
         ctx.takeScreenshot("quick");
