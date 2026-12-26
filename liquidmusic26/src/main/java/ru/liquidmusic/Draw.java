@@ -10,6 +10,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -163,8 +164,22 @@ final class Draw {
 
     private static final FontDescription UI_FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("liquid_music", "ui"));
 
+    // text is measured and cut many times a frame: remember the results
+    private static <V> Map<String, V> recent() {
+        return new LinkedHashMap<>(64, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, V> eldest) { return size() > 512; }
+        };
+    }
+
+    private static final Map<String, Component> STYLED = recent();
+    private static final Map<String, Integer> WIDTHS = recent();
+    private static final Map<String, String> CUT = recent();
+
     private static Component styled(String s) {
-        return Component.literal(s).withStyle(st -> st.withFont(UI_FONT));
+        Component c = STYLED.get(s);
+        if (c == null) STYLED.put(s, c = Component.literal(s).withStyle(st -> st.withFont(UI_FONT)));
+        return c;
     }
 
     static void text(GuiGraphicsExtractor g, String s, float x, float y, int argb) {
@@ -172,7 +187,11 @@ final class Draw {
         g.text(font(), styled(s), Math.round(x), Math.round(y), argb, false);
     }
 
-    static int width(String s) { return font().width(styled(s)); }
+    static int width(String s) {
+        Integer w = WIDTHS.get(s);
+        if (w == null) WIDTHS.put(s, w = font().width(styled(s)));
+        return w;
+    }
 
     static void textCentered(GuiGraphicsExtractor g, String s, float cx, float y, int argb) {
         text(g, s, cx - width(s) / 2f, y, argb);
@@ -184,10 +203,17 @@ final class Draw {
 
     static String ellipsize(String s, float maxW) {
         if (width(s) <= maxW) return s;
-        String dots = "...";
-        int n = s.length();
-        while (n > 1 && width(s.substring(0, n)) + width(dots) > maxW) n--;
-        return s.substring(0, n) + dots;
+        String key = (int) maxW + "|" + s;
+        String cut = CUT.get(key);
+        if (cut == null) {
+            int lo = 1, hi = s.length(), dots = width("...");
+            while (lo < hi) {                       // binary search for the longest start that fits
+                int mid = (lo + hi + 1) / 2;
+                if (width(s.substring(0, mid)) + dots <= maxW) lo = mid; else hi = mid - 1;
+            }
+            CUT.put(key, cut = s.substring(0, lo) + "...");
+        }
+        return cut;
     }
 
     // ---------------------------------------------------------------- icons (cx, cy is the centre, s the size)
@@ -212,7 +238,7 @@ final class Draw {
 
     private static void glyph(GuiGraphicsExtractor g, String name, float cx, float cy, float s, int col, Coverage shape) {
         hi(g, k -> {
-            int px = Math.max(8, Math.round(s * k));
+            int px = Math.max(8, Math.round(s * k / 2) * 2);
             int size = Math.round(px * 1.2f);
             Identifier id = texture(name + px, size, 4, (x, y) -> shape.inside((x - size / 2f) / px, (y - size / 2f) / px));
             g.blit(RenderPipelines.GUI_TEXTURED, id, Math.round(cx * k - size / 2f), Math.round(cy * k - size / 2f), 0, 0, size, size, size, size, size, size, col);

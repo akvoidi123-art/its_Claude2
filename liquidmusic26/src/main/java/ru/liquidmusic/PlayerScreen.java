@@ -211,7 +211,7 @@ public final class PlayerScreen extends Screen {
         scrollShown += (scroll - scrollShown) * Math.min(1, dt * 14);
 
         float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
-        Draw.K = gs * sc;
+        Draw.K = gs * base;
         g.pose().pushMatrix();
         g.pose().translate(px, py);
         g.pose().scale(sc, sc);

@@ -24,9 +24,13 @@ final class Hotkeys {
     /** starts tracks for freshly pressed digits; returns true while Alt is held in the game */
     static boolean poll(Minecraft mc) {
         boolean alt = mc.screen == null && (down(mc, InputConstants.KEY_LALT) || down(mc, InputConstants.KEY_RALT));
+        if (!alt) {
+            java.util.Arrays.fill(held, false);
+            return false;
+        }
         for (int i = 0; i < 10; i++) {
             boolean d = down(mc, DIGITS[i]);
-            if (d && !held[i] && alt) play(i);
+            if (d && !held[i]) play(i);
             held[i] = d;
         }
         return alt;

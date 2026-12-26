@@ -109,14 +109,15 @@ public final class QuickScreen extends Screen {
         px = ax + (width / 2f - ax) * p;
         py = ay + (height / 2f - ay) * p;
         float fit = Math.min(width / (W + 16f), height / (H + 16f));
-        sc = Math.max(0.02f, Math.min(cfg.menuScale, Math.max(0.35f, fit)) * (0.1f + 0.9f * p));
+        float base = Math.min(cfg.menuScale, Math.max(0.35f, fit));
+        sc = Math.max(0.02f, base * (0.1f + 0.9f * p));
         float a = Draw.clamp(p * 1.6f, 0, 1);
         lmx = (mx - px) / sc + W / 2f;
         lmy = (my - py) / sc + H / 2f;
         int accent = cfg.accent & 0xFFFFFF;
 
         float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
-        Draw.K = gs * sc;
+        Draw.K = gs * base;
         g.pose().pushMatrix();
         g.pose().translate(px, py);
         g.pose().scale(sc, sc);
