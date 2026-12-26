@@ -35,3 +35,19 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = old ? 21 : 25 }
+
+// in-game smoke test, only for CI: ./gradlew runClientGameTest -Psmoke
+if (project.hasProperty('smoke')) {
+    dependencies {
+        add(old ? 'modImplementation' : 'implementation', "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}")
+    }
+    fabricApi {
+        configureTests {
+            createSourceSet = true
+            modId = 'freeaim_test'
+            enableGameTests = false
+            enableClientGameTests = true
+            eula = true
+        }
+    }
+}

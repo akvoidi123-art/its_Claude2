@@ -1,0 +1,37 @@
+name: freeaim-smoke
+on:
+  push:
+    branches: [freeaim]
+    paths: ['freeaim/**', '.github/workflows/freeaim-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: '1.21.11', api: '0.141.7+1.21.11', yacl: '3.8.1+1.21.11-fabric', menu: '17.0.1' }
+          - { mc: '26.1.2', api: '0.155.5+26.1.2', yacl: '3.9.12+26.1-fabric', menu: '18.0.1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libopenal1 libgl1-mesa-dri mesa-vulkan-drivers libvulkan1 >/dev/null
+      - name: Run the game
+        working-directory: freeaim
+        env: { ALSOFT_DRIVERS: 'null' }
+        run: |
+          chmod +x gradlew
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" ./gradlew runClientGameTest -Psmoke --no-daemon -Pminecraft_version=${{ matrix.mc }} -Pfabric_api_version=${{ matrix.api }} -Pyacl_version=${{ matrix.yacl }} -Pmodmenu_version=${{ matrix.menu }}
+      - name: Screenshots into the log
+        if: always()
+        working-directory: freeaim
+        run: |
+          for f in $(find build -name '*.png' -path '*screenshots*'); do
+            convert "$f" -resize 640x360 -quality 70 /tmp/s.jpg
+            echo "=== SHOT $(basename $f .png)"; base64 -w 4000 /tmp/s.jpg | sed 's/^/B64 /'; echo "=== END"
+          done
