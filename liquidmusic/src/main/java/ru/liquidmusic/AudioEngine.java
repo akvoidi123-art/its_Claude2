@@ -318,7 +318,7 @@ public final class AudioEngine {
                 }
                 if (ended != null && m != null && m.consumed == 0) error = "MP3 не читается / cannot decode: " + ended.name;
 
-                if (c.hud) spectrum.add(mix, CHUNK, due - 20_000_000L);
+                if (c.hud || c.beat) spectrum.add(mix, CHUNK, due - 20_000_000L);
                 boolean talking = c.duck && now - lastSpeech < 700_000_000L;
                 duck += ((talking ? 0.25f : 1f) - duck) * (talking ? 0.25f : 0.05f);
                 if (localOn) local.push(mix, c.localVolume * masterVolume() * duck);

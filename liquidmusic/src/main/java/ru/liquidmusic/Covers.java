@@ -11,7 +11,11 @@ final class Covers {
     static NativeImage prepare(byte[] data) {
         NativeImage src = null;
         try {
-            src = NativeImage.read(data);
+            try {
+                src = NativeImage.read(data);
+            } catch (Throwable notPng) {                // the game reads only PNG, JPEG goes through Java
+                src = viaJava(data);
+            }
             int w = src.getWidth(), h = src.getHeight();
             int side = Math.min(w, h);
             int ox = (w - side) / 2, oy = (h - side) / 2;
@@ -39,6 +43,16 @@ final class Covers {
         } finally {
             if (src != null) src.close();
         }
+    }
+
+    private static NativeImage viaJava(byte[] data) throws java.io.IOException {
+        javax.imageio.ImageIO.setUseCache(false);
+        java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(data));
+        if (b == null || (long) b.getWidth() * b.getHeight() > 40_000_000L) throw new java.io.IOException("unreadable picture");
+        NativeImage out = new NativeImage(b.getWidth(), b.getHeight(), false);
+        for (int y = 0; y < b.getHeight(); y++)
+            for (int x = 0; x < b.getWidth(); x++) out.setPixel(x, y, b.getRGB(x, y));
+        return out;
     }
 
     /** 0..1 coverage of a pixel centre by a rounded square of the given radius */

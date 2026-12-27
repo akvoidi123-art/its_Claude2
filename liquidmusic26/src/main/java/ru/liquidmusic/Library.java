@@ -67,7 +67,8 @@ public final class Library {
                 tracks = List.copyOf(list);
                 for (Track t : fresh) {
                     t.durationMs = Mp3Reader.duration(t.path);
-                    byte[] cover = Id3.cover(t.path);
+                    byte[] cover = ownCover(t.id);
+                    if (cover == null) cover = Id3.cover(t.path);
                     if (cover != null) t.pendingCover = Covers.prepare(cover);
                     t.coverLoaded = true;
                 }
@@ -75,6 +76,48 @@ public final class Library {
                 LiquidMusic.LOG.warn("Could not scan the music folder", e);
             }
         });
+    }
+
+    private static Path coverFile(String id) { return dir().resolve("covers").resolve(id + ".img"); }
+
+    private static byte[] ownCover(String id) {
+        try {
+            Path p = coverFile(id);
+            return Files.exists(p) ? Files.readAllBytes(p) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** copies a dropped MP3 into the folder, never over another file; returns its id */
+    static String add(Path from) throws IOException {
+        Files.createDirectories(dir());
+        String name = from.getFileName().toString();
+        Path to = dir().resolve(name);
+        if (Files.exists(to) && Files.isSameFile(from, to)) return name;
+        String base = name.substring(0, name.length() - 4), ext = name.substring(name.length() - 4);
+        for (int n = 2; Files.exists(to); n++) {
+            if (Files.size(to) == Files.size(from) && Files.mismatch(to, from) == -1) return to.getFileName().toString();
+            to = dir().resolve(base + " (" + n + ")" + ext);
+        }
+        Files.copy(from, to);
+        return to.getFileName().toString();
+    }
+
+    /** gives a track its own picture (render thread); false if it could not be read */
+    static boolean setCover(Track t, Path picture) throws IOException {
+        if (Files.size(picture) > 15_000_000L) return false;
+        byte[] data = Files.readAllBytes(picture);
+        NativeImage img = Covers.prepare(data);
+        if (img == null) return false;
+        Files.createDirectories(coverFile(t.id).getParent());
+        Files.write(coverFile(t.id), data);
+        Identifier old = t.coverTex;
+        t.pendingCover = img;
+        t.coverLoaded = true;
+        t.coverTex = null;
+        if (old != null && !old.equals(DEFAULT_COVER)) Minecraft.getInstance().getTextureManager().release(old);
+        return true;
     }
 
     /** the texture to draw for a track; must be called on the render thread */

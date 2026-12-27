@@ -25,6 +25,10 @@ public final class Config {
     public int accent = 0x7CC4FF;
     public boolean blur = false;
     public int revision = 0;
+    public int theme = 0;               // glass, neon, dark, pink
+    public boolean live = true;         // the colour spots of the background move
+    public boolean beat = true;         // ... and swell with the bass
+    public boolean guideSeen = false;   // the first-run tour was closed
     public float corner = 14f;
     public float animSpeed = 1.0f;
     public boolean grid = false;

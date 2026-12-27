@@ -329,17 +329,45 @@ final class Draw {
         glyph(g, "line" + Math.round(ax * 10) + "_" + Math.round(ay * 10) + "_", mx, my, s, col, (x, y) -> seg(x, y, ax, ay, -ax, -ay, 0.08f));
     }
 
-    /** the liquid glass panel background, size w x h at the origin of the current transform */
-    static void glassPanel(GuiGraphicsExtractor g, int w, int h, float a, float op, float corner, int accent, float time) {
-        float R = corner + 6;
-        for (int i = 1; i <= 4; i++) rrect(g, -i * 2, -i * 2 + 4, w + i * 4, h + i * 4, R + i * 2, rgba(0x000000, 0.045f * a));
-        rrect(g, 0, 0, w, h, R, rgba(0x2C3E63, (0.30f + 0.40f * op) * a), rgba(0x0F1626, (0.38f + 0.50f * op) * a));
-        rrect(g, 0, 0, w, h * 0.5f, R, rgba(0xFFFFFF, 0.17f * a), rgba(0xFFFFFF, 0f));
-        rrect(g, 0, h * 0.68f, w, h * 0.32f, R, rgba(accent, 0f), rgba(accent, 0.12f * a));
-        outline(g, 0, 0, w, h, R, rgba(0xFFFFFF, 0.6f * a), rgba(0xFFFFFF, 0.14f * a));
-        outline(g, 1, 1, w - 2, h - 2, R - 1, rgba(0xFFFFFF, 0.10f * a), rgba(0xFFFFFF, 0.02f * a));
-        float gx = R + ((time * 40f) % (w * 1.6f)) - w * 0.3f;
-        float x0 = Math.max(R, gx), x1 = Math.min(w - R, gx + 46);
-        if (x1 > x0) rrect(g, x0, 1, x1 - x0, 1, 0, rgba(0xFFFFFF, 0.4f * a));
+    /** a picture stretched over a rounded rectangle (the corners are cut row by row) */
+    static void image(GuiGraphicsExtractor g, Identifier tex, float fx, float fy, float fw, float fh, float fr, int col) {
+        if ((col >>> 24) == 0) return;
+        hi(g, k -> {
+            int x0 = Math.round(fx * k), y0 = Math.round(fy * k), w = Math.round((fx + fw) * k) - x0, h = Math.round((fy + fh) * k) - y0;
+            if (w <= 0 || h <= 0) return;
+            int r = Math.min(Math.round(fr * k), Math.min(w, h) / 2);
+            for (int row = 0; row < r; row++) {
+                int in = Math.round(inset(r, row));
+                g.blit(RenderPipelines.GUI_TEXTURED, tex, x0 + in, y0 + row, in, row, w - 2 * in, 1, w - 2 * in, 1, w, h, col);
+                g.blit(RenderPipelines.GUI_TEXTURED, tex, x0 + in, y0 + h - 1 - row, in, h - 1 - row, w - 2 * in, 1, w - 2 * in, 1, w, h, col);
+            }
+            if (h > 2 * r) g.blit(RenderPipelines.GUI_TEXTURED, tex, x0, y0 + r, 0, r, w, h - 2 * r, w, h - 2 * r, w, h, col);
+        });
+    }
+
+    /** the play triangle (m = 0) flowing into the two pause bars (m = 1) */
+    static void playPause(GuiGraphicsExtractor g, float cx, float cy, float s, float m, int col) {
+        int step = Math.round(clamp(m, 0, 1) * 10);
+        float t = step / 10f;
+        float[] left = mix(new float[]{-0.30f, -0.49f, 0.09f, -0.245f, 0.09f, 0.245f, -0.30f, 0.49f},
+                new float[]{-0.39f, -0.47f, -0.11f, -0.47f, -0.11f, 0.47f, -0.39f, 0.47f}, t);
+        float[] right = mix(new float[]{0.08f, -0.25f, 0.48f, 0f, 0.48f, 0f, 0.08f, 0.25f},
+                new float[]{0.11f, -0.47f, 0.39f, -0.47f, 0.39f, 0.47f, 0.11f, 0.47f}, t);
+        glyph(g, "pp" + step + "_", cx, cy, s, col, (x, y) -> inside(left, x, y) || inside(right, x, y));
+    }
+
+    private static float[] mix(float[] a, float[] b, float t) {
+        float[] o = new float[a.length];
+        for (int i = 0; i < a.length; i++) o[i] = a[i] + (b[i] - a[i]) * t;
+        return o;
+    }
+
+    /** even-odd test for a polygon given as x, y pairs */
+    private static boolean inside(float[] p, float x, float y) {
+        boolean in = false;
+        for (int i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+            if ((p[i + 1] > y) != (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) in = !in;
+        }
+        return in;
     }
 }

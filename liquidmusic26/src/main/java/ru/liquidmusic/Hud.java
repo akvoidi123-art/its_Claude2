@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -18,6 +19,7 @@ public final class Hud {
     private static final float IN = 0.55f, MORPH = 0.65f, OUT = 0.45f;
 
     private static Track shown;
+    private static int dir = 1;
     private static long start, lastNs;
     private static final float[] bars = new float[Spectrum.BARS];
 
@@ -33,6 +35,9 @@ public final class Hud {
         float dt = lastNs == 0 ? 0.016f : Math.min(0.05f, (now - lastNs) / 1e9f);
         lastNs = now;
         if (cur != shown) {
+            List<Track> ctx = engine.context();
+            int a = ctx.indexOf(shown), b = ctx.indexOf(cur);
+            dir = a >= 0 && b >= 0 && b < a && !(a == ctx.size() - 1 && b == 0) ? -1 : 1;
             shown = cur;
             start = now;
         }
@@ -67,14 +72,19 @@ public final class Hud {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         int accent = cfg.accent & 0xFFFFFF;
-        Draw.glassPanel(g, Math.round(w), Math.round(h), 1f, cfg.opacity, Math.min(cfg.corner, 14) - 4, accent, t);
+        Glass.panel(g, Math.round(w), Math.round(h), 1f, Math.min(cfg.corner, 14) - 4);
 
         float card = Draw.clamp(1 - m * 2.2f, 0, 1);
         if (card > 0.02f) {
             Identifier id = Library.cover(cur);
             int tw = id.equals(Library.DEFAULT_COVER) ? 256 : Covers.SIZE;
             int cs = Math.round(44 * (1 - 0.5f * m));
-            g.blit(RenderPipelines.GUI_TEXTURED, id, 6, Math.round((h - cs) / 2), 0f, 0f, cs, cs, tw, tw, tw, tw, Draw.rgba(0xFFFFFF, card));
+            float q = back(Draw.clamp((t - 0.15f) / 0.5f, 0, 1));
+            g.pose().pushMatrix();
+            g.pose().translate(6 + cs / 2f + dir * cs * 0.7f * (1 - q), h / 2);
+            g.pose().scale(Math.max(0.05f, q), 1);
+            g.blit(RenderPipelines.GUI_TEXTURED, id, -cs / 2, -cs / 2, 0f, 0f, cs, cs, tw, tw, tw, tw, Draw.rgba(0xFFFFFF, card));
+            g.pose().popMatrix();
             Draw.text(g, Draw.ellipsize(cur.name, 100), 56, 11, Draw.rgba(0xFFFFFF, 0.98f * card));
             float frac = dur > 0 ? Draw.clamp((float) pos / dur, 0, 1) : 0;
             Draw.rrect(g, 56, 29, 100, 3, 1.5f, Draw.rgba(0xFFFFFF, 0.2f * card));

@@ -22,7 +22,7 @@ public class SmokeTest implements FabricClientGameTest {
         }
         ctx.getInput().resizeWindow(1920, 1080);
         ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeGui(); });
-        ctx.runOnClient(mc -> { Config.get().lang = "ru"; Library.refresh(); });
+        ctx.runOnClient(mc -> { Config.get().lang = "ru"; Config.get().guideSeen = true; Library.refresh(); });
         ctx.waitTicks(100);
         ctx.runOnClient(mc -> AudioEngine.I.play(Library.tracks().get(1), Library.tracks()));
         ctx.setScreen(PlayerScreen::new);
@@ -112,6 +112,42 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.takeScreenshot(names[i]);
         }
         System.out.println("SMOKE perf textures=" + Draw.textureCount() + " renderMs=" + PlayerScreen.averageRenderMs());
+        // themes, the first-run tour and dropped files
+        ctx.setScreen(PlayerScreen::new);
+        ctx.waitTicks(100);
+        for (int i = 1; i < 4; i++) {
+            int theme = i;
+            ctx.runOnClient(mc -> { Config.get().theme = theme; Config.get().accent = Glass.ACCENTS[theme]; });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("theme" + i);
+        }
+        ctx.runOnClient(mc -> { Config.get().theme = 0; Config.get().accent = Glass.ACCENTS[0]; Config.get().grid = false; });
+        for (int i : new int[]{0, 2, 4, 7}) {
+            ctx.runOnClient(mc -> ((PlayerScreen) Compat.screen(mc)).startGuide(i));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("guide" + i);
+        }
+        ctx.setScreen(PlayerScreen::new);
+        ctx.waitTicks(100);
+        ctx.runOnClient(mc -> {
+            try {
+                java.nio.file.Path dir = Files.createTempDirectory("drop");
+                java.nio.file.Path song = Files.copy(Library.dir().resolve("Track number 1.mp3"), dir.resolve("Dropped song.mp3"));
+                java.awt.image.BufferedImage pic = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                for (int x = 0; x < 64; x++) for (int y = 0; y < 64; y++) pic.setRGB(x, y, x * 4 << 16 | y * 4);
+                javax.imageio.ImageIO.write(pic, "jpg", dir.resolve("pic.jpg").toFile());
+                PlayerScreen screen = (PlayerScreen) Compat.screen(mc);
+                screen.dropAt(java.util.List.of(dir.resolve("pic.jpg")), 100, 75);     // onto the first row
+                screen.dropAt(java.util.List.of(song), 200, 150);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+        ctx.waitTicks(100);
+        if (Library.byId("Dropped song.mp3") == null) throw new AssertionError("dropped song is not in the library");
+        if (!Files.exists(Library.dir().resolve("covers").resolve("Track number 1.mp3.img"))) throw new AssertionError("dropped picture did not become a cover");
+        System.out.println("SMOKE drop ok");
+        ctx.takeScreenshot("dropped");
         ctx.setScreen(QuickScreen::new);
         ctx.waitTicks(150);
         ctx.takeScreenshot("quick");

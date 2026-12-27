@@ -56,8 +56,18 @@ final class I18n {
         a("side_bottom", "Снизу", "Bottom");
         a("s_size", "Размер меню", "Menu size");
         a("tip_size", "Масштаб всего меню", "Scale of the whole menu");
-        a("s_opacity", "Прозрачность", "Opacity");
-        a("tip_opacity", "Чем меньше, тем прозрачнее стекло", "Lower is more see-through");
+        a("s_opacity", "Прозрачность", "Transparency");
+        a("tip_opacity", "Чем больше, тем лучше видно игру сквозь стекло", "Higher is more see-through");
+        a("s_theme", "Тема", "Theme");
+        a("tip_theme", "Цвета стекла и подсветки", "Colours of the glass and highlights");
+        a("theme_glass", "Стекло", "Glass");
+        a("theme_neon", "Неон", "Neon");
+        a("theme_dark", "Тёмная", "Dark");
+        a("theme_pink", "Розовая", "Pink");
+        a("s_live", "Переливы фона", "Moving background");
+        a("tip_live", "Цветные пятна и блик плавно движутся", "Colour spots and the glint drift slowly");
+        a("s_beat", "Фон в такт басу", "Pulse with the bass");
+        a("tip_beat", "Пятна на фоне растут под бас", "The spots swell with the bass");
         a("s_corner", "Скругление углов", "Corner radius");
         a("tip_corner", "Насколько круглые углы у меню", "How round the corners are");
         a("s_anim", "Скорость анимации", "Animation speed");
@@ -108,6 +118,23 @@ final class I18n {
         a("tip_refresh", "Заново прочитать папку с музыкой", "Scan the music folder again");
         a("folder_is", "Папка с музыкой:", "Music folder:");
         a("sec", "с", "s");
+        a("added", "Добавлено песен:", "Songs added:");
+        a("cover_set", "Новая обложка:", "New cover:");
+        a("drop_bad", "Можно перетащить MP3, а картинку PNG или JPG на трек", "Drop an MP3, or a PNG/JPG picture onto a track");
+        a("show_guide", "Показать обучение", "Show the tour");
+        a("tip_guide", "Ещё раз пройти по кнопкам меню", "Walk through the buttons again");
+        a("skip", "Пропустить", "Skip");
+        a("further", "Далее", "Next");
+        a("done", "Готово", "Done");
+        a("guide0", "Привет! Это Liquid Music. Коротко покажем, что где находится.", "Hi! This is Liquid Music. A quick look at what is where.");
+        a("guide1", "Настройки, плейлисты и кнопка, которая оставляет в списке только избранное.", "Settings, playlists and the button that shows only favorites.");
+        a("guide2", "Предыдущий трек, пауза, следующий и переключение между списком и сеткой.", "Previous, pause, next, and the switch between list and grid.");
+        a("guide3", "Поиск по названию: нажми и пиши.", "Search by name: click and type.");
+        a("guide4", "Нажми на песню, чтобы включить. Сердечко добавляет в избранное, плюс кладёт в плейлист.", "Click a song to play it. The heart marks a favorite, the plus adds it to a playlist.");
+        a("guide5", "Перемешивание, повтор и микрофон: будет ли музыка слышна в войс чате.", "Shuffle, repeat, and the mic: whether voice chat hears the music.");
+        a("guide6", "Полоса трека: нажми или потяни, чтобы перемотать.", "The track bar: click or drag to seek.");
+        a("guide7", "Перетащи MP3 мышкой в это окно, и он добавится. Картинку на песню - будет обложка. MP3 на плейлист - попадёт в него.", "Drag an MP3 onto this window to add it. A picture onto a song becomes its cover. An MP3 onto a playlist joins it.");
+        a("guide8", "Клавиши для меню и быстрого выбора назначаются в настройках управления Minecraft. Это обучение можно открыть снова в настройках мода.", "Keys for the menu and quick pick are set in Minecraft controls. The mod settings can show this tour again.");
     }
 
     static boolean ru() {

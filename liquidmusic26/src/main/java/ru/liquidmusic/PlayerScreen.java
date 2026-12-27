@@ -76,6 +76,26 @@ public final class PlayerScreen extends Screen {
     private float seekPreview = -1;
     private int assigning = -1;                 // the digit a track is being chosen for
 
+    // little effects
+    private static final class Heart { float x, y, vx, vy, age; }
+    private final List<Heart> hearts = new ArrayList<>();
+    private String pressId = "";
+    private float pressT = 9, pressX, pressY;
+    private float listSince;                    // when the list last appeared, for the wave
+    private Page shownPage;
+    private String shownList = "";
+    private Track lastTrack;
+    private float trackT = 9;                   // seconds since the track changed
+    private int trackDir = 1;                   // which way it went: forward or back
+    private final float[] blob = new float[4];  // the liquid highlight: left, top, right, bottom
+    private boolean blobReady;
+
+    // where dropped files can land (rebuilt every frame)
+    private record Spot(float x, float y, float w, float h, Track track, String playlist) { }
+    private final List<Spot> spots = new ArrayList<>();
+
+    private int guide = -1;                     // step of the first-run tour, -1 = not showing
+
     public PlayerScreen() {
         super(Component.literal("Liquid Music"));
     }
@@ -146,6 +166,7 @@ public final class PlayerScreen extends Screen {
 
     private void startClose() {
         if (phase == Phase.CLOSING) return;
+        if (guide >= 0) endGuide();
         phase = Phase.CLOSING;
     }
 
@@ -204,6 +225,17 @@ public final class PlayerScreen extends Screen {
         inter = phase == Phase.IDLE || (phase == Phase.OPENING && p > 0.8f);
 
         hits.clear();
+        spots.clear();
+        pressT += dt;
+        trackT += dt;
+        noticeTrack();
+        String listKey = page + "|" + openPlaylist + "|" + favOnly + "|" + cfg.grid;
+        if (!listKey.equals(shownList) || page != shownPage) {
+            shownList = listKey;
+            shownPage = page;
+            listSince = time;
+            blobReady = false;
+        }
         String problem = engine.takeError();
         if (problem != null) toast(problem);
         curTip = null;
@@ -217,10 +249,12 @@ public final class PlayerScreen extends Screen {
         g.pose().scale(sc, sc);
         g.pose().translate(-W / 2f, -H / 2f);
 
-        glassPanel(g);
+        Glass.panel(g, W, H, alpha, cfg.corner);
         boolean popup = popupTrack != null;
         boolean saved = inter;
-        if (popup) inter = false;
+        if (guide < 0 && !cfg.guideSeen && page == Page.MAIN && phase == Phase.IDLE) guide = 0;
+        boolean touring = guide >= 0 && page == Page.MAIN && phase == Phase.IDLE;
+        if (popup || touring) inter = false;
         switch (page) {
             case MAIN -> drawMain(g);
             case SETTINGS -> drawSettings(g);
@@ -228,6 +262,8 @@ public final class PlayerScreen extends Screen {
         }
         inter = saved;
         if (popup) drawPopup(g);
+        drawHearts(g);
+        if (touring) drawGuide(g);
         g.pose().popMatrix();
         Draw.K = gs;
 
@@ -256,21 +292,6 @@ public final class PlayerScreen extends Screen {
     // ------------------------------------------------------------------ glass
 
     private int accent() { return cfg.accent & 0xFFFFFF; }
-
-    private void glassPanel(GuiGraphicsExtractor g) {
-        float a = alpha, op = cfg.opacity, R = cfg.corner + 6;
-        for (int i = 1; i <= 4; i++) Draw.rrect(g, -i * 2, -i * 2 + 4, W + i * 4, H + i * 4, R + i * 2, Draw.rgba(0x000000, 0.045f * a));
-        Draw.rrect(g, 0, 0, W, H, R, Draw.rgba(0x2C3E63, (0.30f + 0.40f * op) * a), Draw.rgba(0x0F1626, (0.38f + 0.50f * op) * a));
-        Draw.rrect(g, 0, 0, W, H * 0.5f, R, Draw.rgba(0xFFFFFF, 0.17f * a), Draw.rgba(0xFFFFFF, 0f));
-        Draw.rrect(g, 0, H * 0.68f, W, H * 0.32f, R, Draw.rgba(accent(), 0f), Draw.rgba(accent(), 0.12f * a));
-        Draw.outline(g, 0, 0, W, H, R, Draw.rgba(0xFFFFFF, 0.6f * a), Draw.rgba(0xFFFFFF, 0.14f * a));
-        Draw.outline(g, 1, 1, W - 2, H - 2, R - 1, Draw.rgba(0xFFFFFF, 0.10f * a), Draw.rgba(0xFFFFFF, 0.02f * a));
-        // a slow glint that slides along the top edge
-        float gx = R + ((time * 40f) % (W * 1.6f)) - W * 0.3f;
-        float gw = 46;
-        float x0 = Math.max(R, gx), x1 = Math.min(W - R, gx + gw);
-        if (x1 > x0) Draw.rrect(g, x0, 1, x1 - x0, 1, 0, Draw.rgba(0xFFFFFF, 0.4f * a));
-    }
 
     // ------------------------------------------------------------------ immediate mode helpers
 
@@ -305,12 +326,23 @@ public final class PlayerScreen extends Screen {
     private float chip(String id, float x, float y, float w, float h, float r, boolean active, Runnable click, String tip) {
         boolean ov = over(x, y, w, h);
         float hv = anim(id + "#h", ov ? 1 : 0, 16);
-        if (click != null || tip != null) hit(x, y, w, h, click, tip);
+        if (click != null || tip != null) hit(x, y, w, h, click, tip).id = id;
         float act = anim(id + "#a", active ? 1 : 0, 14);
+        if (id.equals(pressId) && pressT < 0.28f) {
+            float k = (float) Math.sin(Math.PI * pressT / 0.28f) * Math.min(3f, h * 0.08f);
+            x += k; y += k; w -= 2 * k; h -= 2 * k;
+        }
         int c0 = Draw.lerp(white(0.12f + 0.12f * hv), Draw.rgba(accent(), (0.50f + 0.12f * hv) * alpha), act);
         int c1 = Draw.lerp(white(0.05f + 0.08f * hv), Draw.rgba(accent(), (0.30f + 0.10f * hv) * alpha), act);
         Draw.rrect(sg, x, y, w, h, r, c0, c1);
-        Draw.outline(sg, x, y, w, h, r, white(0.30f + 0.25f * hv), white(0.08f + 0.06f * hv));
+        Draw.rrect(sg, x + 2, y + 1, w - 4, h * 0.45f, Math.min(r, h * 0.22f), white(0.16f + 0.06f * hv), white(0f));
+        Draw.outline(sg, x, y, w, h, r, white(0.45f + 0.3f * hv), white(0.12f + 0.08f * hv));
+        if (id.equals(pressId) && pressT < 0.5f) {
+            float q = 1 - (1 - pressT / 0.5f) * (1 - pressT / 0.5f);
+            float sx0 = Draw.clamp(pressX - 6, x, x + w - 12), sy0 = Draw.clamp(pressY - 6, y, y + h - 12);
+            float rw = Math.min(12, w), rh = Math.min(12, h);
+            Draw.rrect(sg, sx0 + (x - sx0) * q, sy0 + (y - sy0) * q, rw + (w - rw) * q, rh + (h - rh) * q, r, white(0.35f * (1 - pressT / 0.5f)));
+        }
         return hv;
     }
 
@@ -349,7 +381,8 @@ public final class PlayerScreen extends Screen {
     private void bareIcon(String id, float cx, float cy, float hitSize, Icon ic, float is, int col, int hoverCol, Runnable click, String tip) {
         boolean ov = over(cx - hitSize / 2, cy - hitSize / 2, hitSize, hitSize);
         float hv = anim(id + "#h", ov ? 1 : 0, 16);
-        hit(cx - hitSize / 2, cy - hitSize / 2, hitSize, hitSize, click, tip);
+        hit(cx - hitSize / 2, cy - hitSize / 2, hitSize, hitSize, click, tip).id = id;
+        if (id.equals(pressId) && pressT < 0.28f) is *= 1 - 0.3f * (float) Math.sin(Math.PI * pressT / 0.28f);
         icon(ic, cx, cy, is * (1 + 0.1f * hv), Draw.lerp(col, hoverCol, hv));
     }
 
@@ -435,6 +468,88 @@ public final class PlayerScreen extends Screen {
         return hv > 0.5f;
     }
 
+    // ------------------------------------------------------------------ effects
+
+    private void noticeTrack() {
+        Track cur = engine.current();
+        if (cur == lastTrack) return;
+        if (lastTrack != null && cur != null) {
+            List<Track> c = engine.context();
+            int a = c.indexOf(lastTrack), b = c.indexOf(cur);
+            trackDir = a < 0 || b < 0 || b == a + 1 || (a == c.size() - 1 && b == 0) || b > a + 1 ? 1 : -1;
+            trackT = 0;
+        }
+        lastTrack = cur;
+    }
+
+    /** eases in with a small springy overshoot */
+    private static float back(float v) {
+        float u = Draw.clamp(v, 0, 1) - 1;
+        return 1 + u * u * (2.4f * u + 1.4f);
+    }
+
+    private void burst(float x, float y) {
+        for (int i = 0; i < 8; i++) {
+            Heart h = new Heart();
+            double a = i * Math.PI / 4 + 0.2;
+            h.x = x;
+            h.y = y;
+            h.vx = (float) Math.cos(a) * 70;
+            h.vy = (float) Math.sin(a) * 70 - 20;
+            hearts.add(h);
+        }
+    }
+
+    private void drawHearts(GuiGraphicsExtractor g) {
+        for (int i = hearts.size() - 1; i >= 0; i--) {
+            Heart h = hearts.get(i);
+            h.age += frameDt;
+            if (h.age > 0.7f) { hearts.remove(i); continue; }
+            h.x += h.vx * frameDt;
+            h.y += h.vy * frameDt;
+            h.vx *= 1 - 3 * frameDt;
+            h.vy = h.vy * (1 - 3 * frameDt) + 60 * frameDt;
+            Draw.heart(g, h.x, h.y, 9, Draw.rgba(0xFF7AA8, (1 - h.age / 0.7f) * alpha));
+        }
+    }
+
+    private void favorite(Track t, float x, float y) {
+        cfg.toggleFavorite(t.id);
+        if (cfg.isFavorite(t.id)) burst(x, y);
+    }
+
+    /** the highlight of the playing track: the edge in front runs ahead, so it stretches like a drop */
+    private void liquid(float x, float y, float w, float h, float scrollNow) {
+        float[] to = {x, y + scrollNow, x + w, y + h + scrollNow};
+        if (!blobReady) {
+            System.arraycopy(to, 0, blob, 0, 4);
+            blobReady = true;
+        }
+        for (int i = 0; i < 4; i++) {
+            boolean horizontal = i % 2 == 0;
+            float other = blob[horizontal ? 0 : 1], goal = to[horizontal ? 0 : 1];
+            boolean forward = goal > other;
+            boolean leading = forward == (i >= 2);      // right and bottom lead when going forward
+            blob[i] += (to[i] - blob[i]) * Math.min(1, frameDt * (leading ? 17 : 8));
+        }
+        float bx = blob[0], by = blob[1] - scrollNow, bw = blob[2] - blob[0], bh = blob[3] - blob[1];
+        Draw.rrect(sg, bx, by, bw, bh, 14, Draw.rgba(accent(), 0.62f * alpha), Draw.rgba(accent(), 0.36f * alpha));
+        Draw.rrect(sg, bx + 3, by + 1, bw - 6, Math.min(bh * 0.4f, 16), 8, white(0.22f), white(0f));
+        Draw.outline(sg, bx, by, bw, bh, 14, white(0.65f), white(0.18f));
+    }
+
+    /** the cover of the playing track flips in from the side it came from */
+    private void flipCover(Track t, float x, float y, float size, float a) {
+        float q = t == engine.current() ? back(trackT / 0.45f) : 1;
+        if (q >= 0.999f) { drawCover(t, x, y, size, a); return; }
+        sg.pose().pushMatrix();
+        sg.pose().translate(x + size / 2 + trackDir * size * 0.7f * (1 - q), y + size / 2);
+        sg.pose().scale(Math.max(0.05f, q), 1);
+        sg.pose().translate(-size / 2, -size / 2);
+        drawCover(t, 0, 0, size, a * Draw.clamp(trackT / 0.2f, 0, 1));
+        sg.pose().popMatrix();
+    }
+
     // ------------------------------------------------------------------ helpers for the data
 
     private List<Track> shown() {
@@ -471,7 +586,7 @@ public final class PlayerScreen extends Screen {
         Draw.outline(g, pxl, 12, pw, 30, 15, white(0.35f), white(0.08f));
         bareIcon("prev", pxl + 20, 27, 28, Icon.PREV, 14, white(0.8f), white(1f), engine::prev, t("prev"));
         float hvp = chip("playbtn", pxl + 36, 14, 26, 26, 13, true, engine::toggle, t(playing ? "pause" : "play"));
-        icon(playing ? Icon.PAUSE : Icon.PLAY, pxl + 49, 27, 12, white(1f));
+        Draw.playPause(g, pxl + 49, 27, 12, anim("morph", playing ? 1 : 0, 12), white(1f));
         bareIcon("next", pxl + 77, 27, 28, Icon.NEXT, 14, white(0.8f), white(1f), engine::next, t("next"));
         bareIcon("lay", pxl + 106, 27, 28, cfg.grid ? Icon.LIST : Icon.GRID, 15, white(0.8f), white(1f), () -> { cfg.grid = !cfg.grid; scroll = 0; Config.save(); }, t(cfg.grid ? "view_list" : "view_grid"));
 
@@ -507,7 +622,8 @@ public final class PlayerScreen extends Screen {
     private void footer(GuiGraphicsExtractor g) {
         Track cur = engine.current();
         String nm = cur == null ? t("nothing_playing") : cur.name;
-        Draw.text(g, Draw.ellipsize(nm, W - 28 - 96), 16, H - 52 + 4, white(cur == null ? 0.5f : 0.95f));
+        float slide = back(trackT / 0.45f);
+        Draw.text(g, Draw.ellipsize(nm, W - 28 - 96), 16 + trackDir * 40 * (1 - slide), H - 52 + 4, white((cur == null ? 0.5f : 0.95f) * Draw.clamp(trackT / 0.25f, 0, 1)));
         float ry = H - 44;
         bareIcon("shuf", W - 14 - 74, ry, 22, Icon.SHUFFLE, 15, cfg.shuffle ? Draw.rgba(accent(), alpha) : white(0.55f), cfg.shuffle ? white(1f) : white(0.95f),
                 () -> { cfg.shuffle = !cfg.shuffle; Config.save(); }, t("shuffle"));
@@ -572,13 +688,27 @@ public final class PlayerScreen extends Screen {
         g.enableScissor(Math.round(8), Math.round(top), Math.round(W - 8), Math.round(bottom));
         float[] oldClip = clip;
         clip = new float[]{8, top, W - 8, bottom};
+        float listW = W - 28 - (maxScroll > 0 ? 6 : 0);
+        int at = list.indexOf(engine.current());
+        if (at >= 0) {
+            float bx = grid ? 14 + (at % cols) * (cardW + gap) : 14;
+            float by = top + 2 + (at / cols) * pitch - scrollShown;
+            liquid(bx, by, grid ? cardW : listW, grid ? cardH : rowH, scrollShown);
+        } else blobReady = false;
+        int first = Math.max(0, (int) (scrollShown / pitch));
         for (int i = 0; i < list.size(); i++) {
             int r = i / cols, c = i % cols;
             float y = top + 2 + r * pitch - scrollShown;
             float h = grid ? cardH : rowH;
             if (y + h < top - 2 || y > bottom + 2) continue;
-            if (grid) drawCard(g, list.get(i), list, 14 + c * (cardW + gap), y, cardW, h);
-            else drawRow(g, list.get(i), list, 14, y, W - 28 - (maxScroll > 0 ? 6 : 0), h);
+            // the wave: every next one arrives a moment later, with a little bounce
+            float age = time - listSince - Math.max(0, i - first * cols) * 0.055f;
+            float off = (1 - back(age / 0.5f)) * W * 0.55f;
+            float keep = alpha;
+            alpha *= Draw.clamp(age / 0.25f, 0, 1);
+            if (grid) drawCard(g, list.get(i), list, 14 + c * (cardW + gap) + off, y, cardW, h);
+            else drawRow(g, list.get(i), list, 14 + off, y, listW, h);
+            alpha = keep;
         }
         clip = oldClip;
         g.disableScissor();
@@ -609,8 +739,9 @@ public final class PlayerScreen extends Screen {
         boolean cur = t == engine.current();
         boolean playing = cur && engine.isPlaying();
         String id = "row" + t.id;
-        float hv = chip(id, x, y, w, h, 14, cur, () -> playTrack(t, ctx), null);
-        drawCover(t, x + 6, y + (h - 36) / 2, 36, 1f);
+        spot(x, y, w, h, t, openPlaylist);
+        chip(id, x, y, w, h, 14, false, () -> playTrack(t, ctx), null);
+        flipCover(t, x + 6, y + (h - 36) / 2, 36, 1f);
         float tx = x + 50, maxTx = w - 50 - 100;
         Draw.text(g, Draw.ellipsize(t.name, maxTx), tx, y + 9, white(0.98f));
         // the line under the name is the progress of the track
@@ -624,7 +755,7 @@ public final class PlayerScreen extends Screen {
 
         boolean fav = cfg.isFavorite(t.id);
         bareIcon(id + "f", x + w - 80, y + h / 2, 24, Icon.HEART, 13, fav ? Draw.rgba(0xFF5C8A, alpha) : white(0.35f), fav ? Draw.rgba(0xFF8AAC, alpha) : white(0.8f),
-                () -> cfg.toggleFavorite(t.id), t(fav ? "fav_remove" : "fav_add"));
+                () -> favorite(t, x + w - 80, y + h / 2), t(fav ? "fav_remove" : "fav_add"));
         bareIcon(id + "p", x + w - 54, y + h / 2, 24, Icon.PLUS, 14, white(0.6f), white(1f),
                 () -> { popupTrack = t; popupX = x + w - 54; popupY = y + h / 2 + 10; }, t("add_pl"));
         float hvp = chip(id + "b", x + w - 38, y + h / 2 - 15, 30, 30, 15, false, () -> playTrack(t, ctx), t(playing ? "pause" : "play"));
@@ -635,13 +766,14 @@ public final class PlayerScreen extends Screen {
         boolean cur = t == engine.current();
         boolean playing = cur && engine.isPlaying();
         String id = "card" + t.id;
-        chip(id, x, y, w, h, 14, cur, () -> playTrack(t, ctx), null);
+        spot(x, y, w, h, t, openPlaylist);
+        chip(id, x, y, w, h, 14, false, () -> playTrack(t, ctx), null);
         float cs = 76;
-        drawCover(t, x + (w - cs) / 2, y + 8, cs, 1f);
+        flipCover(t, x + (w - cs) / 2, y + 8, cs, 1f);
         float ix = x + (w - cs) / 2;
         boolean fav = cfg.isFavorite(t.id);
         bareIcon(id + "f", ix + cs - 8, y + 16, 18, Icon.HEART, 11, fav ? Draw.rgba(0xFF5C8A, alpha) : white(0.55f), fav ? Draw.rgba(0xFF8AAC, alpha) : white(1f),
-                () -> cfg.toggleFavorite(t.id), t(fav ? "fav_remove" : "fav_add"));
+                () -> favorite(t, ix + cs - 8, y + 16), t(fav ? "fav_remove" : "fav_add"));
         bareIcon(id + "p", ix + 8, y + 16, 18, Icon.PLUS, 11, white(0.75f), white(1f),
                 () -> { popupTrack = t; popupX = ix + 8; popupY = y + 28; }, t("add_pl"));
         Draw.textCentered(g, Draw.ellipsize(t.name, w - 14), x + w / 2, y + 90, white(0.98f));
@@ -760,6 +892,7 @@ public final class PlayerScreen extends Screen {
             String title = n.equals("\u0000fav") ? t("favorites") : n.equals("\u0000all") ? t("all_tracks") : n;
             List<Track> tr = n.equals("\u0000all") ? Library.tracks() : tracksOf(n);
             float w = W - 28 - (maxScroll > 0 ? 6 : 0);
+            spot(14, y, w, rowH, null, n);
             chip("pl" + n, 14, y, w, rowH, 14, false, () -> { openPlaylist = n; scroll = scrollShown = 0; }, null);
             if (n.equals("\u0000fav")) icon(Icon.HEART, 36, y + rowH / 2, 15, Draw.rgba(0xFF5C8A, alpha));
             else icon(Icon.PLAYLIST, 36, y + rowH / 2, 16, white(0.8f));
@@ -825,7 +958,14 @@ public final class PlayerScreen extends Screen {
         y += rowH;
 
         y = sliderRow(g, "sz", t("s_size"), t("tip_size"), x0, cx, cw, y, rowH, 0.5f, 1.6f, cfg.menuScale, v -> cfg.menuScale = v, v -> Math.round(v * 100) + "%");
-        y = sliderRow(g, "op", t("s_opacity"), t("tip_opacity"), x0, cx, cw, y, rowH, 0.2f, 1f, cfg.opacity, v -> cfg.opacity = v, v -> Math.round(v * 100) + "%");
+        y = sliderRow(g, "op", t("s_opacity"), t("tip_opacity"), x0, cx, cw, y, rowH, 0f, 0.9f, 1f - cfg.opacity, v -> cfg.opacity = 1f - v, v -> Math.round(v * 100) + "%");
+        Draw.text(g, t("s_theme"), x0, y + 11, white(0.95f));
+        String[] themes = new String[Glass.NAMES.length];
+        for (int i = 0; i < themes.length; i++) themes[i] = t(Glass.NAMES[i]);
+        segmented("theme", cx, y + 6, cw, themes, Glass.theme(), i -> { cfg.theme = i; cfg.accent = Glass.ACCENTS[i]; Config.save(); }, t("tip_theme"));
+        y += rowH;
+        y = toggleRow(g, "live", t("s_live"), t("tip_live"), x0, cx, y, rowH, cfg.live, () -> { cfg.live = !cfg.live; Config.save(); });
+        y = toggleRow(g, "beat", t("s_beat"), t("tip_beat"), x0, cx, y, rowH, cfg.beat, () -> { cfg.beat = !cfg.beat; Config.save(); });
         y = sliderRow(g, "cr", t("s_corner"), t("tip_corner"), x0, cx, cw, y, rowH, 4f, 22f, cfg.corner, v -> cfg.corner = v, v -> Math.round(v) + "");
         y = sliderRow(g, "an", t("s_anim"), t("tip_anim"), x0, cx, cw, y, rowH, 0.5f, 2f, cfg.animSpeed, v -> cfg.animSpeed = v, v -> String.format(Locale.ROOT, "%.1fx", v));
 
@@ -882,6 +1022,8 @@ public final class PlayerScreen extends Screen {
         y += rowH;
 
         float bw = (W - 40 - 8) / 2f;
+        textButton("tour", 20, y + 4, W - 40, 28, t("show_guide"), () -> { guide = 0; goTo(Page.MAIN); }, t("tip_guide"));
+        y += 34;
         textButton("addmp3", 20, y + 4, bw, 28, t("add_mp3"), this::openFolder, t("tip_add_mp3"));
         textButton("refresh", 20 + bw + 8, y + 4, bw, 28, t("refresh"), Library::refresh, t("tip_refresh"));
         y += 40;
@@ -979,6 +1121,140 @@ public final class PlayerScreen extends Screen {
         toast(t("folder_is") + " " + Library.dir());
     }
 
+    // ------------------------------------------------------------------ dropped files
+
+    private void spot(float x, float y, float w, float h, Track t, String playlist) {
+        if (clip != null) {
+            float x0 = Math.max(x, clip[0]), y0 = Math.max(y, clip[1]), x1 = Math.min(x + w, clip[2]), y1 = Math.min(y + h, clip[3]);
+            if (x1 <= x0 || y1 <= y0) return;
+            x = x0; y = y0; w = x1 - x0; h = y1 - y0;
+        }
+        spots.add(new Spot(x, y, w, h, t, playlist));
+    }
+
+    @Override
+    public void onFilesDrop(List<java.nio.file.Path> files) {
+        Minecraft mc = Minecraft.getInstance();
+        var win = mc.getWindow();
+        updateMouse(mc.mouseHandler.xpos() * win.getGuiScaledWidth() / win.getScreenWidth(),
+                mc.mouseHandler.ypos() * win.getGuiScaledHeight() / win.getScreenHeight());
+        dropAt(files, lmx, lmy);
+    }
+
+    /** x and y are in panel coordinates */
+    void dropAt(List<java.nio.file.Path> files, float x, float y) {
+        Spot target = null;
+        for (Spot s : spots) if (x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) target = s;
+        // a playlist that can be written to: the row under the mouse, or the one that is open
+        String into = target != null && target.playlist != null ? target.playlist : page == Page.PLAYLISTS ? openPlaylist : null;
+        int added = 0, failed = 0;
+        String covered = null;
+        for (java.nio.file.Path p : files) {
+            String name = p.getFileName().toString().toLowerCase(Locale.ROOT);
+            try {
+                if (name.endsWith(".mp3")) {
+                    String id = Library.add(p);
+                    if ("\u0000fav".equals(into)) {
+                        if (!cfg.isFavorite(id)) cfg.favorites.add(id);
+                    } else if (into != null && cfg.playlists.containsKey(into)) {
+                        List<String> ids = cfg.playlists.get(into);
+                        if (!ids.contains(id)) ids.add(id);
+                    }
+                    added++;
+                } else if ((name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg")) && target != null && target.track != null) {
+                    if (Library.setCover(target.track, p)) covered = target.track.name; else failed++;
+                } else failed++;
+            } catch (Exception e) {
+                LiquidMusic.LOG.warn("Could not take the dropped file", e);
+                failed++;
+            }
+        }
+        if (added > 0) {
+            Config.save();
+            Library.refresh();
+            listSince = time;
+            boolean named = into != null && !into.startsWith("\u0000");
+            toast(t("added") + " " + added + (named ? " → " + into : ""));
+        } else if (covered != null) toast(t("cover_set") + " " + covered);
+        else if (failed > 0) toast(t("drop_bad"));
+    }
+
+    // ------------------------------------------------------------------ first-run tour
+
+    private static final int GUIDE_STEPS = 9;
+
+    private float[] guideHole(int step) {
+        return switch (step) {
+            case 1 -> new float[]{12, 10, 102, 34};
+            case 2 -> new float[]{W - 14 - 126, 10, 126, 34};
+            case 3 -> new float[]{114, 10, W - 14 - 126 - 8 - 112, 34};
+            case 4, 7 -> new float[]{10, 50, W - 20, H - 108};
+            case 5 -> new float[]{W - 102, H - 56, 92, 24};
+            case 6 -> new float[]{10, H - 31, W - 20, 19};
+            default -> null;
+        };
+    }
+
+    void startGuide(int step) { guide = step; }
+
+    private void endGuide() {
+        guide = -1;
+        cfg.guideSeen = true;
+        Config.save();
+    }
+
+    private void drawGuide(GuiGraphicsExtractor g) {
+        sg = g;
+        inter = true;
+        hit(0, 0, W, H, () -> { }, null);                       // nothing below can be clicked
+        float[] hole = guideHole(guide);
+        int dim = Draw.rgba(0x050814, 0.62f * alpha);
+        if (hole == null) Draw.rrect(g, 0, 0, W, H, cfg.corner + 6, dim);
+        else {
+            float hx = hole[0], hy = hole[1], hw = hole[2], hh = hole[3];
+            Draw.rrect(g, 2, 2, W - 4, hy - 2, 0, dim);
+            Draw.rrect(g, 2, hy + hh, W - 4, H - 2 - hy - hh, 0, dim);
+            Draw.rrect(g, 2, hy, hx - 2, hh, 0, dim);
+            Draw.rrect(g, hx + hw, hy, W - 2 - hx - hw, hh, 0, dim);
+            float pulse = 0.6f + 0.4f * (float) Math.sin(time * 4);
+            Draw.outline(g, hx, hy, hw, hh, 10, Draw.rgba(accent(), pulse * alpha), Draw.rgba(accent(), pulse * alpha));
+        }
+        float bw = 320;
+        List<String> lines = wrap(t("guide" + guide), bw - 28);
+        float bh = 52 + lines.size() * 12;
+        float bx = (W - bw) / 2;
+        float by = hole == null ? (H - bh) / 2 : hole[1] + hole[3] / 2 < H / 2f ? Math.min(H - bh - 8, hole[1] + hole[3] + 8) : Math.max(8, hole[1] - bh - 8);
+        if (guide == 4 || guide == 7) by = H - bh - 8;
+        Draw.rrect(g, bx, by, bw, bh, 14, Draw.rgba(0x2A3560, 0.97f * alpha), Draw.rgba(0x161D38, 0.97f * alpha));
+        Draw.outline(g, bx, by, bw, bh, 14, white(0.7f), white(0.18f));
+        float ty = by + 11;
+        for (String line : lines) {
+            Draw.text(g, line, bx + 14, ty, white(0.97f));
+            ty += 12;
+        }
+        float btn = by + bh - 30;
+        Draw.text(g, (guide + 1) + " / " + GUIDE_STEPS, bx + 14, btn + 7, white(0.55f));
+        textButton("gskip", bx + bw - 232, btn, 80, 22, t("skip"), this::endGuide, null);
+        if (guide > 0) textButton("gback", bx + bw - 146, btn, 60, 22, t("back"), () -> guide--, null);
+        textButton("gnext", bx + bw - 80, btn, 70, 22, t(guide == GUIDE_STEPS - 1 ? "done" : "further"), () -> {
+            if (guide >= GUIDE_STEPS - 1) endGuide(); else guide++;
+        }, null);
+    }
+
+    private static List<String> wrap(String s, float max) {
+        List<String> out = new ArrayList<>();
+        String line = "";
+        for (String word : s.split(" ")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (Draw.width(next) > max && !line.isEmpty()) {
+                out.add(line);
+                line = word;
+            } else line = next;
+        }
+        if (!line.isEmpty()) out.add(line);
+        return out;
+    }
+
     // ------------------------------------------------------------------ input
 
     private Hit findHit() {
@@ -1012,6 +1288,12 @@ public final class PlayerScreen extends Screen {
             return true;
         }
         searchFocus = false;                                  // the search field turns it back on in its own click
+        if (h.click != null && h.id != null) {
+            pressId = h.id;
+            pressT = 0;
+            pressX = lmx;
+            pressY = lmy;
+        }
         if (h.drag != null) {
             dragging = h;
             dragId = h.id;
@@ -1046,7 +1328,7 @@ public final class PlayerScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-        if (!inter) return true;
+        if (!inter || guide >= 0 && page == Page.MAIN) return true;
         updateMouse(mx, my);
         if (lmx >= 0 && lmx < W && lmy >= viewTop && lmy < viewBottom) {
             float maxScroll = Math.max(0, contentH - (viewBottom - viewTop));
@@ -1059,7 +1341,8 @@ public final class PlayerScreen extends Screen {
     public boolean keyPressed(KeyEvent e) {
         int key = e.key();
         if (key == InputConstants.KEY_ESCAPE) {                                   // escape
-            if (popupTrack != null) popupTrack = null;
+            if (guide >= 0) endGuide();
+            else if (popupTrack != null) popupTrack = null;
             else if (assigning >= 0) assigning = -1;
             else if (searchFocus) searchFocus = false;
             else if (creating) creating = false;

@@ -122,7 +122,7 @@ public final class QuickScreen extends Screen {
         g.pose().translate(px, py);
         g.pose().scale(sc, sc);
         g.pose().translate(-W / 2f, -H / 2f);
-        Draw.glassPanel(g, W, H, a, cfg.opacity, cfg.corner, accent, time);
+        Glass.panel(g, W, H, a, cfg.corner);
 
         // search
         Draw.rrect(g, 12, 12, W - 24, 30, 15, Draw.rgba(0xFFFFFF, 0.08f * a), Draw.rgba(0xFFFFFF, 0.03f * a));
