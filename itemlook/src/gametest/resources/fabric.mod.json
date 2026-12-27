@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"itemlook_test","version":"1","environment":"client","entrypoints":{"fabric-client-gametest":["ru.itemlook.SmokeTest"]}}

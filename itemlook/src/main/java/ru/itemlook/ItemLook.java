@@ -10,6 +10,7 @@ import java.util.*;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.ImageInputStream;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -27,7 +28,11 @@ import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 public class ItemLook implements ClientModInitializer {
-    static final String[] CATS = {"sword", "totem", "apple"};
+    static final String[] CATS = {"sword", "totem", "apple", "shot", "hit", "kill", "mace"};
+    static final int SHOT = 3, HIT = 4, KILL = 5, MACE = 6;
+    /** how often each sound was asked for, used by the game test */
+    static final int[] PLAYED = new int[CATS.length];
+    private static SimpleSoundInstance killSound;
     static final Properties CFG = new Properties();
     static boolean dirty, applyNow, crash;
     private boolean eating;
@@ -71,6 +76,10 @@ public class ItemLook implements ClientModInitializer {
             if (apple && p.getUseItemRemainingTicks() <= 1 && !eating) { eating = true; play(2); }
             if (!apple) eating = false;
         });
+        ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> Combat.spawned(entity));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (mc.level == null) Combat.clear(); else Combat.tick();
+        });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && player.getMainHandItem().is(ItemTags.SWORDS)) play(0);
             return InteractionResult.PASS;
@@ -80,7 +89,14 @@ public class ItemLook implements ClientModInitializer {
     static void play(int cat) {
         if (get("snd." + cat, 0) == 1) return;
         var event = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("itemlook", CATS[cat]));
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, 1f, 1f));
+        PLAYED[cat]++;
+        var sounds = Minecraft.getInstance().getSoundManager();
+        var sound = SimpleSoundInstance.forUI(event, 1f, 1f);
+        if (cat == KILL) {                  // the kill sound is long: a new kill starts it over
+            if (killSound != null) sounds.stop(killSound);
+            killSound = sound;
+        }
+        sounds.play(sound);
     }
 
     /** the game plays only Ogg files whose first stream is Vorbis audio (no Opus, no video in front) */
@@ -274,13 +290,23 @@ public class ItemLook implements ClientModInitializer {
                 item(assets, 2, "enchanted_golden_apple", "apple_purple", false);
             }
             var events = new ArrayList<String>();
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < CATS.length; i++) {
                 Path ogg = assets.resolve("itemlook/sounds/" + CATS[i] + ".ogg");
                 Files.createDirectories(ogg.getParent());
                 Path own = dir().resolve("sound_" + CATS[i] + ".ogg");
-                if (get("snd." + i, 0) == 2 && isVorbis(own)) Files.copy(own, ogg);
-                else try (var in = res(CATS[i] + ".ogg")) { Files.copy(in, ogg); }
-                events.add("\"" + CATS[i] + "\":{\"sounds\":[\"itemlook:" + CATS[i] + "\"]}");
+                boolean custom = get("snd." + i, 0) == 2 && isVorbis(own);
+                var names = new ArrayList<String>();
+                if (!custom && i == SHOT) {             // two clips, the game picks one at random
+                    for (String n : new String[]{"shot1", "shot2"}) {
+                        try (var in = res(n + ".ogg")) { Files.copy(in, ogg.resolveSibling(n + ".ogg")); }
+                        names.add("\"itemlook:" + n + "\"");
+                    }
+                } else {
+                    if (custom) Files.copy(own, ogg);
+                    else try (var in = res(CATS[i] + ".ogg")) { Files.copy(in, ogg); }
+                    names.add("\"itemlook:" + CATS[i] + "\"");
+                }
+                events.add("\"" + CATS[i] + "\":{\"sounds\":[" + String.join(",", names) + "]}");
             }
             write(assets.resolve("itemlook/sounds.json"), "{" + String.join(",", events) + "}");
             if (get("snd.1", 0) != 1)

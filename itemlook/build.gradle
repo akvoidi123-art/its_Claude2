@@ -16,3 +16,14 @@ processResources {
     filesMatching("fabric.mod.json") { expand "version": inputs.properties.version }
 }
 tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
+if (project.hasProperty('smoke')) {
+    fabricApi {
+        configureTests {
+            createSourceSet = true
+            modId = 'itemlook_test'
+            enableGameTests = false
+            enableClientGameTests = true
+            eula = true
+        }
+    }
+}

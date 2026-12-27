@@ -23,7 +23,7 @@ public class Menu extends Screen {
     private final List<Hit> hits = new ArrayList<>();
     private final Art[][] arts = new Art[3][4];
     private final float[][] lift = new float[3][4];
-    private int tab, sub, gearCat, slider = -1;
+    private int tab, sub, bowSub, gearCat, slider = -1;
     private boolean settings;
     private final long opened = System.nanoTime();
     private long switched = opened, domeAt, pressedAt, painted, last = opened, toastAt;
@@ -33,6 +33,9 @@ public class Menu extends Screen {
     private static final Identifier GLASS = Identifier.fromNamespaceAndPath("itemlook", "gen/glass");
 
     public Menu() { super(Component.literal("Item Look")); }
+
+    /** used by the game test to show a given page */
+    void show(int tab, int sub, int bowSub) { this.tab = tab; this.sub = sub; this.bowSub = bowSub; settings = false; }
 
     @Override protected void init() {
         for (int c = 0; c < 3; c++) for (int m = 0; m < 4; m++) rebuild(c, m);
@@ -222,40 +225,53 @@ public class Menu extends Screen {
         }
     }
 
-    private void pills(GuiGraphics g, String[] names, int selected, java.util.function.IntConsumer pick) {
-        for (int i = 0; i < 3; i++) {
+    private void pills(GuiGraphics g, String[] names, int selected, int y, int w, java.util.function.IntConsumer pick) {
+        int x0 = (W - names.length * (w + 6) + 6) / 2;
+        for (int i = 0; i < names.length; i++) {
             final int n = i;
-            round(g, 130 + i * 82, 50, 76, 18, 9, col(0xFFFFFF, selected == i ? .45f : .15f));
-            text(g, names[i], 168 + i * 82, 59, 1);
-            button(130 + i * 82, 50, 76, 18, () -> pick.accept(n));
+            int x = x0 + i * (w + 6);
+            round(g, x, y, w, 18, 9, col(0xFFFFFF, selected == i ? .45f : .15f));
+            text(g, names[i], x + w / 2, y + 9, 1);
+            button(x, y, w, 18, () -> pick.accept(n));
         }
     }
 
+    /** the sound being edited: sword, totem, apple, one of the three bow sounds or the mace */
+    private int soundCat() {
+        return sub < 3 ? sub : sub == 3 ? ItemLook.SHOT + bowSub : ItemLook.MACE;
+    }
+
     private void sounds(GuiGraphics g) {
-        pills(g, new String[]{"Меч", "Тотем", "Яблоко"}, sub, n -> { sub = n; switched = System.nanoTime(); });
+        pills(g, new String[]{"Меч", "Тотем", "Яблоко", "Лук-арбалет", "Булава"}, sub, 48, 86, n -> { sub = n; switched = System.nanoTime(); });
+        boolean bow = sub == 3;
+        if (bow) pills(g, new String[]{"Выстрел", "Попадание", "Убийство"}, bowSub, 70, 86, n -> { bowSub = n; switched = System.nanoTime(); });
+        int cat = soundCat();
+        int top = bow ? 94 : 82, height = 207 - top, mid = top + height / 2 - 9;
         String[] names = {"Свой звук", "Обычный", "Загрузить"};
         for (int i = 0; i < 3; i++) {
             final int mode = i;
             int x = 40 + i * 147;
-            boolean on = ItemLook.get("snd." + sub, 0) == i;
-            if (on) round(g, x - 2, 80, 130, 129, 14, col(0x8FD0FF, .9f));
-            round(g, x, 82, 126, 125, 12, col(0xFFFFFF, on ? .3f : .15f));
-            if (i == 2) text(g, "+ .ogg", x + 63, 135, 1);
+            boolean on = ItemLook.get("snd." + cat, 0) == i;
+            if (on) round(g, x - 2, top - 2, 130, height + 4, 14, col(0x8FD0FF, .9f));
+            round(g, x, top, 126, height, 12, col(0xFFFFFF, on ? .3f : .15f));
+            if (i == 2) text(g, "+ .ogg", x + 63, mid, 1);
             else for (int j = 0; j < 11; j++) {
-                int h = on ? 4 + (int) (Math.abs(Math.sin(since(opened) * 7 + j * .9)) * 26) : 3 * (j % 3) + 3;
-                round(g, x + 22 + j * 8, 135 - h, 4, h * 2, 2, col(0xFFFFFF, on ? .95f : .5f));
+                int h = on ? 4 + (int) (Math.abs(Math.sin(since(opened) * 7 + j * .9)) * 24) : 3 * (j % 3) + 3;
+                round(g, x + 22 + j * 8, mid - h, 4, h * 2, 2, col(0xFFFFFF, on ? .95f : .5f));
             }
-            text(g, names[i], x + 63, 190, 1);
+            text(g, names[i], x + 63, 192, 1);
             check(g, x + 63, 224, on);
-            button(x, 82, 126, 155, () -> {
-                if (mode == 2 && !Files.exists(ItemLook.dir().resolve("sound_" + ItemLook.CATS[sub] + ".ogg"))) say("Перетащи сюда файл .ogg");
-                else ItemLook.set("snd." + sub, mode);
+            button(x, top, 126, 237 - top, () -> {
+                if (mode == 2 && !Files.exists(ItemLook.dir().resolve("sound_" + ItemLook.CATS[cat] + ".ogg"))) say("Перетащи сюда файл .ogg");
+                else {
+                    ItemLook.set("snd." + cat, mode);
+                }
             });
         }
     }
 
     private void settings(GuiGraphics g) {
-        pills(g, new String[]{"Меч", "Тотем", "Яблоко"}, gearCat, n -> { gearCat = n; switched = System.nanoTime(); });
+        pills(g, new String[]{"Меч", "Тотем", "Яблоко"}, gearCat, 50, 76, n -> { gearCat = n; switched = System.nanoTime(); });
         round(g, 16, 76, 150, 160, 12, col(0xFFFFFF, .15f));
         Art a = arts[gearCat][ItemLook.get("look." + gearCat, 0)];
         int s = (int) (80 * ItemLook.get("size." + gearCat, 100) / 100f * (1 + ItemLook.get("z." + gearCat, 0) / 400f));
@@ -348,8 +364,8 @@ public class Menu extends Screen {
             Files.createDirectories(ItemLook.dir());
             if (tab == 3) {
                 if (!name.endsWith(".ogg") || !ItemLook.isVorbis(f)) { say("Нужен .ogg со звуком Vorbis, без видео"); return; }
-                Files.copy(f, ItemLook.dir().resolve("sound_" + ItemLook.CATS[sub] + ".ogg"), StandardCopyOption.REPLACE_EXISTING);
-                ItemLook.set("snd." + sub, 2);
+                Files.copy(f, ItemLook.dir().resolve("sound_" + ItemLook.CATS[soundCat()] + ".ogg"), StandardCopyOption.REPLACE_EXISTING);
+                ItemLook.set("snd." + soundCat(), 2);
             } else {
                 if (!name.matches(".*\\.(png|jpg|jpeg|gif)$")) { say("Нужен PNG, JPG или GIF"); return; }
                 Files.copy(f, ItemLook.custom(tab), StandardCopyOption.REPLACE_EXISTING);
