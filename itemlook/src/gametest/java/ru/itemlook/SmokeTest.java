@@ -8,8 +8,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        ctx.getInput().resizeWindow(1600, 900);
-        ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
+        // the build machine draws without a video card: keep the world small so that it loads in time
+        ctx.getInput().resizeWindow(640, 360);
+        ctx.runOnClient(mc -> { mc.options.renderDistance().set(2); mc.options.simulationDistance().set(5); mc.options.guiScale().set(1); mc.resizeDisplay(); });
         ctx.waitTicks(100);
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
@@ -48,6 +49,8 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.waitTicks(20);
             check("mace hit", ItemLook.PLAYED[ItemLook.MACE] == 1);
 
+            ctx.getInput().resizeWindow(1600, 900);
+            ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
             ctx.setScreen(Menu::new);
             ctx.waitTicks(40);
             ctx.takeScreenshot("menu_swords");
