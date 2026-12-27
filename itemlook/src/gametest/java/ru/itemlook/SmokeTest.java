@@ -1,6 +1,7 @@
 package ru.itemlook;
 
 import java.util.Arrays;
+import net.minecraft.sounds.SoundSource;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -11,6 +12,11 @@ public class SmokeTest implements FabricClientGameTest {
         // the build machine draws without a video card: keep the world small so that it loads in time
         ctx.getInput().resizeWindow(640, 360);
         ctx.runOnClient(mc -> { mc.options.renderDistance().set(2); mc.options.simulationDistance().set(5); mc.options.guiScale().set(1); mc.resizeDisplay(); });
+        // only the mod's (interface) sounds go into the recording
+        ctx.runOnClient(mc -> {
+            for (SoundSource s : SoundSource.values())
+                mc.options.getSoundSourceOptionInstance(s).set(s == SoundSource.MASTER || s == SoundSource.UI ? 1.0 : 0.0);
+        });
         ctx.waitTicks(100);
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
@@ -49,6 +55,14 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.waitTicks(20);
             check("mace hit", ItemLook.PLAYED[ItemLook.MACE] == 1);
 
+            // each sound alone, with silence around it, to compare the game's output with the files
+            ctx.runOnClient(mc -> mc.getSoundManager().stop());
+            pause(ctx, 2000);
+            for (int cat : new int[]{ItemLook.MACE, 0, 2, ItemLook.HIT, ItemLook.SHOT}) {
+                ctx.runOnClient(mc -> ItemLook.play(cat));
+                pause(ctx, 3500);
+            }
+
             ctx.getInput().resizeWindow(1600, 900);
             ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
             ctx.setScreen(Menu::new);
@@ -62,6 +76,14 @@ public class SmokeTest implements FabricClientGameTest {
                 ctx.waitTicks(20);
                 ctx.takeScreenshot(names[i]);
             }
+        }
+    }
+
+    /** real time, not game ticks: the sound is recorded by the clock */
+    private static void pause(ClientGameTestContext ctx, int millis) {
+        for (int i = 0; i < millis / 100; i++) {
+            try { Thread.sleep(100); } catch (InterruptedException e) { throw new RuntimeException(e); }
+            ctx.waitTick();
         }
     }
 

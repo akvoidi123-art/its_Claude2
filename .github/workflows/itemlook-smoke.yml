@@ -12,12 +12,14 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libopenal1 libgl1-mesa-dri >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libopenal1 libgl1-mesa-dri ffmpeg >/dev/null
       - name: Run the game
         working-directory: itemlook
         env:
-          ALSOFT_DRIVERS: 'null'
+          ALSOFT_DRIVERS: wave
+          ALSOFT_CONF: /tmp/alsoft.conf
         run: |
+          printf '[general]\ndrivers=wave\nfrequency=44100\n[wave]\nfile=/tmp/game.wav\n' > /tmp/alsoft.conf
           chmod +x gradlew
           xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX" ./gradlew runClientGameTest -Psmoke --no-daemon
       - name: Screenshots into the log
@@ -28,3 +30,8 @@ jobs:
             convert "$f" -resize 1280x720 -quality 80 /tmp/s.jpg
             echo "=== SHOT $(basename $f .png)"; base64 -w 4000 /tmp/s.jpg | sed 's/^/B64 /'; echo "=== END"
           done
+      - name: Recorded game sound into the log
+        if: always()
+        run: |
+          ffmpeg -v error -i /tmp/game.wav -ac 1 -b:a 96k /tmp/game.mp3
+          echo "=== SHOT audio"; base64 -w 4000 /tmp/game.mp3 | sed 's/^/B64 /'; echo "=== END"
