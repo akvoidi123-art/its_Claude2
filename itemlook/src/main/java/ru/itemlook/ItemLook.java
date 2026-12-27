@@ -1,0 +1,296 @@
+package ru.itemlook;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+import javax.imageio.stream.ImageInputStream;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.lwjgl.glfw.GLFW;
+
+public class ItemLook implements ClientModInitializer {
+    static final String[] CATS = {"sword", "totem", "apple"};
+    static final Properties CFG = new Properties();
+    static boolean dirty, applyNow, crash;
+    private boolean eating;
+
+    static Path dir() { return Minecraft.getInstance().gameDirectory.toPath().resolve("config/itemlook"); }
+    static Path pack() { return Minecraft.getInstance().gameDirectory.toPath().resolve("resourcepacks/itemlook"); }
+    static int get(String k, int def) {
+        try { return Integer.parseInt(CFG.getProperty(k, "" + def)); } catch (NumberFormatException e) { return def; }
+    }
+    static void set(String k, int v) { if (get(k, Integer.MIN_VALUE) != v) { CFG.setProperty(k, "" + v); dirty = true; } }
+    static void save() {
+        try {
+            Files.createDirectories(dir());
+            try (var out = Files.newOutputStream(dir().resolve("config.properties"))) { CFG.store(out, null); }
+        } catch (IOException e) { e.printStackTrace(); }
+    }
+
+    @Override
+    public void onInitializeClient() {
+        var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("itemlook", "main"));
+        KeyMapping key = KeyBindingHelper.registerKeyBinding(
+                new KeyMapping("key.itemlook.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+        ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
+            try (var in = Files.newInputStream(dir().resolve("config.properties"))) { CFG.load(in); } catch (IOException ignored) { }
+            // the pack keeps copies of the sounds, so it must be rebuilt after the mod is updated
+            String version = FabricLoader.getInstance().getModContainer("itemlook").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
+            if (!Files.exists(pack().resolve("pack.mcmeta")) || !version.equals(CFG.getProperty("version"))) {
+                CFG.setProperty("version", version);
+                applyNow = true;
+                save();
+            }
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (crash) throw new RuntimeException("Item Look: самоуничтожение сработало!");
+            while (key.consumeClick()) mc.setScreen(new Menu());
+            if (applyNow && mc.getOverlay() == null) { applyNow = false; apply(); }
+            var p = mc.player;
+            if (p == null) return;
+            ItemStack use = p.getUseItem();
+            boolean apple = p.isUsingItem() && (use.is(Items.GOLDEN_APPLE) || use.is(Items.ENCHANTED_GOLDEN_APPLE));
+            if (apple && p.getUseItemRemainingTicks() <= 1 && !eating) { eating = true; play(2); }
+            if (!apple) eating = false;
+        });
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (level.isClientSide() && player.getMainHandItem().is(ItemTags.SWORDS)) play(0);
+            return InteractionResult.PASS;
+        });
+    }
+
+    static void play(int cat) {
+        if (get("snd." + cat, 0) == 1) return;
+        var event = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("itemlook", CATS[cat]));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, 1f, 1f));
+    }
+
+    /** the game plays only Ogg files whose first stream is Vorbis audio (no Opus, no video in front) */
+    static boolean isVorbis(Path f) {
+        try (var in = Files.newInputStream(f)) {
+            byte[] h = in.readNBytes(27 + 255 + 7);
+            if (h.length < 35 || !"OggS".equals(new String(h, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1))) return false;
+            int at = 27 + (h[26] & 255);
+            return at + 7 <= h.length && h[at] == 1 && "vorbis".equals(new String(h, at + 1, 6, java.nio.charset.StandardCharsets.ISO_8859_1));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // ---------- pictures ----------
+    static InputStream res(String name) { return ItemLook.class.getResourceAsStream("/assets/itemlook/res/" + name); }
+    static BufferedImage load(String name) {
+        try (var in = res(name)) { return ImageIO.read(in); } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+    static Path custom(int cat) { return dir().resolve("custom_" + CATS[cat]); }
+
+    private static java.util.List<BufferedImage> readCustom(Path f) throws IOException {
+        var out = new ArrayList<BufferedImage>();
+        try (ImageInputStream in = ImageIO.createImageInputStream(f.toFile())) {
+            var readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) throw new IOException("not an image");
+            var r = readers.next();
+            r.setInput(in);
+            boolean gif = r.getFormatName().equalsIgnoreCase("gif");
+            int n = gif ? Math.min(60, r.getNumImages(true)) : 1;
+            BufferedImage canvas = null;
+            for (int i = 0; i < n; i++) {
+                var img = r.read(i);
+                if (canvas == null) canvas = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                var g = canvas.createGraphics();
+                g.drawImage(img, 0, 0, null);
+                g.dispose();
+                out.add(scale(canvas, 128, false));
+            }
+            r.dispose();
+        }
+        return out;
+    }
+
+    private static BufferedImage scale(BufferedImage src, int size, boolean fill) {
+        var out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        float a = size / (float) src.getWidth(), b = size / (float) src.getHeight();
+        float k = fill ? Math.max(a, b) : Math.min(a, b);
+        int w = Math.max(1, Math.round(src.getWidth() * k)), h = Math.max(1, Math.round(src.getHeight() * k));
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(src, (size - w) / 2, (size - h) / 2, w, h, null);
+        g.dispose();
+        return out;
+    }
+
+    /** vertical strip of square frames, or null when the mode is "off" or there is nothing uploaded */
+    static BufferedImage art(int cat, int mode) {
+        if (mode == 2) return null;
+        java.util.List<BufferedImage> frames = new ArrayList<>();
+        String mask = null;
+        if (mode == 3) {
+            if (!Files.exists(custom(cat))) return null;
+            try { frames = readCustom(custom(cat)); } catch (IOException e) { e.printStackTrace(); return null; }
+            if (cat == 1) mask = get("shape.1", 0) == 0 ? "m_circle" : "m_totem";
+            else if (get("shape." + cat, 1) == 1) mask = cat == 0 ? "m_sword" : "m_apple";
+        } else if (cat == 0) {
+            frames.add(load(mode == 0 ? "face.png" : "whip.png"));
+            if (mode == 0) mask = "m_sword";
+        } else if (cat == 1) {
+            var strip = load("totem.png");
+            for (int y = 0; y < strip.getHeight(); y += strip.getWidth())
+                frames.add(strip.getSubimage(0, y, strip.getWidth(), strip.getWidth()));
+            mask = mode == 0 ? "m_circle" : "m_totem";
+        } else {
+            frames.add(load("candy.png"));
+            if (mode == 0) mask = "m_apple";
+        }
+        if (frames.isEmpty()) return null;
+        int s = cat == 1 ? 96 : 128;
+        var out = new BufferedImage(s, s * frames.size(), BufferedImage.TYPE_INT_ARGB);
+        BufferedImage m = mask == null ? null : scale(load(mask + ".png"), s, false);
+        for (int i = 0; i < frames.size(); i++) {
+            var f = scale(frames.get(i), s, mask != null && cat != 2);
+            for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) {
+                int c = f.getRGB(x, y);
+                if (m != null) {
+                    if ((m.getRGB(x, y) >>> 24) < 128) c = 0;
+                    else {
+                        if (cat == 2) c = over(c, 0xFFFFCD3C);
+                        if (cat == 1) {
+                            double d = Math.hypot(x - s / 2.0, y + s * .45);
+                            if (d < s * .8) c = mix(c, 0xFFFFFFFF, .22);        // glass shine
+                            if (edge(m, x, y)) c = 0xFFE1F2FF;                  // rim
+                        }
+                    }
+                }
+                out.setRGB(x, i * s + y, c);
+            }
+        }
+        return out;
+    }
+    private static boolean edge(BufferedImage m, int x, int y) {
+        for (int dx = -3; dx <= 3; dx += 3) for (int dy = -3; dy <= 3; dy += 3) {
+            int a = x + dx, b = y + dy;
+            if (a < 0 || b < 0 || a >= m.getWidth() || b >= m.getHeight() || (m.getRGB(a, b) >>> 24) < 128) return true;
+        }
+        return false;
+    }
+    static int mix(int a, int b, double k) {
+        int r = 0;
+        for (int sh = 0; sh <= 16; sh += 8) r |= (int) (((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k) << sh;
+        return r | (a & 0xFF000000);
+    }
+    private static int over(int top, int bottom) { return mix(bottom, top, (top >>> 24) / 255.0); }
+
+    static BufferedImage purple(BufferedImage in) {
+        var out = new BufferedImage(in.getWidth(), in.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < in.getHeight(); y++) for (int x = 0; x < in.getWidth(); x++) {
+            int c = in.getRGB(x, y);
+            double l = (((c >> 16) & 255) * .3 + ((c >> 8) & 255) * .59 + (c & 255) * .11) / 255;
+            int p = l < .5 ? mix(0xFF280046, 0xFFA03CE6, l * 2) : mix(0xFFA03CE6, 0xFFF5D7FF, l * 2 - 1);
+            out.setRGB(x, y, (p & 0xFFFFFF) | (c & 0xFF000000));
+        }
+        return out;
+    }
+
+    // ---------- generated resource pack ----------
+    private static void write(Path f, String text) throws IOException {
+        Files.createDirectories(f.getParent());
+        Files.writeString(f, text);
+    }
+
+    private static String tr(int cat, String rot, double tx, double ty, double tz, double sc) {
+        double k = sc * get("size." + cat, 100) / 100.0;
+        return String.format(Locale.ROOT, "{\"rotation\":[%s],\"translation\":[%.3f,%.3f,%.3f],\"scale\":[%.3f,%.3f,%.3f]}",
+                rot, tx + get("x." + cat, 0) / 12.5, ty + get("y." + cat, 0) / 12.5, tz + get("z." + cat, 0) / 12.5, k, k, k);
+    }
+
+    private static void item(Path assets, int cat, String vanilla, String tex, boolean handheld) throws IOException {
+        String third = handheld ? "0,-90,55" : "0,0,0", thirdL = handheld ? "0,90,-55" : "0,0,0";
+        String first = "0,-90,25", firstL = "0,90,-25";
+        double ty = handheld ? 4 : 3, tz = handheld ? .5 : 1, sc = handheld ? .85 : .55;
+        write(assets.resolve("minecraft/items/" + vanilla + ".json"),
+                "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"itemlook:item/" + vanilla + "\"}}");
+        write(assets.resolve("itemlook/models/item/" + vanilla + ".json"),
+                "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"itemlook:item/" + tex + "\"},\"display\":{"
+                + "\"thirdperson_righthand\":" + tr(cat, third, 0, ty, tz, sc)
+                + ",\"thirdperson_lefthand\":" + tr(cat, thirdL, 0, ty, tz, sc)
+                + ",\"firstperson_righthand\":" + tr(cat, first, 1.13, 3.2, 1.13, .68)
+                + ",\"firstperson_lefthand\":" + tr(cat, firstL, 1.13, 3.2, 1.13, .68) + "}}");
+    }
+
+    private static void texture(Path assets, String name, BufferedImage img) throws IOException {
+        Path f = assets.resolve("itemlook/textures/item/" + name + ".png");
+        Files.createDirectories(f.getParent());
+        ImageIO.write(img, "png", f.toFile());
+        if (img.getHeight() > img.getWidth())
+            write(f.resolveSibling(name + ".png.mcmeta"), "{\"animation\":{\"frametime\":2}}");
+    }
+
+    private static void wipe(Path p) throws IOException {
+        if (!Files.exists(p)) return;
+        try (var walk = Files.walk(p)) {
+            for (Path f : walk.sorted(Comparator.reverseOrder()).toList()) Files.delete(f);
+        }
+    }
+
+    static void apply() {
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            Path root = pack(), assets = root.resolve("assets");
+            wipe(root);
+            write(root.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"Item Look\",\"min_format\":75,\"max_format\":75}}");
+            var sword = art(0, get("look.0", 0));
+            if (sword != null) {
+                texture(assets, "sword", sword);
+                for (String m : new String[]{"wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"})
+                    item(assets, 0, m + "_sword", "sword", get("look.0", 0) == 0);
+            }
+            var totem = art(1, get("look.1", 0));
+            if (totem != null) {
+                texture(assets, "totem", totem);
+                item(assets, 1, "totem_of_undying", "totem", false);
+            }
+            var apple = art(2, get("look.2", 0));
+            if (apple != null) {
+                texture(assets, "apple", apple);
+                texture(assets, "apple_purple", purple(apple));
+                item(assets, 2, "golden_apple", "apple", false);
+                item(assets, 2, "enchanted_golden_apple", "apple_purple", false);
+            }
+            var events = new ArrayList<String>();
+            for (int i = 0; i < 3; i++) {
+                Path ogg = assets.resolve("itemlook/sounds/" + CATS[i] + ".ogg");
+                Files.createDirectories(ogg.getParent());
+                Path own = dir().resolve("sound_" + CATS[i] + ".ogg");
+                if (get("snd." + i, 0) == 2 && isVorbis(own)) Files.copy(own, ogg);
+                else try (var in = res(CATS[i] + ".ogg")) { Files.copy(in, ogg); }
+                events.add("\"" + CATS[i] + "\":{\"sounds\":[\"itemlook:" + CATS[i] + "\"]}");
+            }
+            write(assets.resolve("itemlook/sounds.json"), "{" + String.join(",", events) + "}");
+            if (get("snd.1", 0) != 1)
+                write(assets.resolve("minecraft/sounds.json"), "{\"item.totem.use\":{\"replace\":true,\"sounds\":[\"itemlook:totem\"]}}");
+            var repo = mc.getResourcePackRepository();
+            repo.reload();
+            repo.addPack("file/itemlook");
+            if (!mc.options.resourcePacks.contains("file/itemlook")) mc.options.resourcePacks.add("file/itemlook");
+            mc.options.save();
+            mc.reloadResourcePacks();
+        } catch (IOException e) { e.printStackTrace(); }
+    }
+}

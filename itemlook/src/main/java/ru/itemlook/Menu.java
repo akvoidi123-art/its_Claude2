@@ -1,0 +1,363 @@
+package ru.itemlook;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+public class Menu extends Screen {
+    private static final int W = 500, H = 280;
+    private static final String[] TABS = {"Мечи", "Тотемы", "Яблоки", "Звуки"};
+    private static final String[][] NAMES = {
+            {"Меч с картинкой", "Кнут", "Выкл", "Своя"}, {"Круглый", "Тотем", "Выкл", "Своё"}, {"Яблоко", "Без фона", "Выкл", "Своя"}};
+    private record Hit(int x, int y, int w, int h, Runnable run) { }
+    private record Art(Identifier id, int size, int frames) { }
+    private final List<Hit> hits = new ArrayList<>();
+    private final Art[][] arts = new Art[3][4];
+    private final float[][] lift = new float[3][4];
+    private int tab, sub, gearCat, slider = -1;
+    private boolean settings;
+    private final long opened = System.nanoTime();
+    private long switched = opened, domeAt, pressedAt, painted, last = opened, toastAt;
+    private float tabPos, scale = 1, ox, oy, alpha = 1;
+    private String toast = "";
+    private DynamicTexture glass;
+    private static final Identifier GLASS = Identifier.fromNamespaceAndPath("itemlook", "gen/glass");
+
+    public Menu() { super(Component.literal("Item Look")); }
+
+    @Override protected void init() {
+        for (int c = 0; c < 3; c++) for (int m = 0; m < 4; m++) rebuild(c, m);
+    }
+    private void rebuild(int c, int m) {
+        arts[c][m] = null;
+        BufferedImage img = ItemLook.art(c, m);
+        if (img == null) return;
+        NativeImage n = new NativeImage(img.getWidth(), img.getHeight(), false);
+        for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) n.setPixel(x, y, img.getRGB(x, y));
+        Identifier id = Identifier.fromNamespaceAndPath("itemlook", "gen/a" + c + m);
+        minecraft.getTextureManager().register(id, new DynamicTexture(() -> "itemlook", n));
+        arts[c][m] = new Art(id, img.getWidth(), img.getHeight() / img.getWidth());
+    }
+
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
+    @Override public void removed() {
+        ItemLook.save();
+        if (ItemLook.dirty) { ItemLook.dirty = false; ItemLook.applyNow = true; }
+    }
+
+    private static float ease(float t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+    private static float since(long t) { return (System.nanoTime() - t) / 1e9f; }
+    private int col(int rgb, float a) { return (Math.round(Math.max(0, Math.min(1, a * alpha)) * 255) << 24) | rgb; }
+
+    private void round(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        for (int i = 0; i < r; i++) {
+            int in = r - (int) Math.sqrt(r * r - (r - i - .5) * (r - i - .5));
+            g.fill(x + in, y + i, x + w - in, y + i + 1, color);
+            g.fill(x + in, y + h - i - 1, x + w - in, y + h - i, color);
+        }
+        g.fill(x, y + r, x + w, y + h - r, color);
+    }
+    private void text(GuiGraphics g, String s, int cx, int cy, float a) {
+        if (a * alpha > .05f) g.drawString(font, s, cx - font.width(s) / 2, cy - 4, col(0xFFFFFF, a));
+    }
+    private void button(int x, int y, int w, int h, Runnable run) { hits.add(new Hit(x, y, w, h, run)); }
+
+    /** shimmering glass, repainted 30 times a second; the corner radius is baked into the picture */
+    private void glass(GuiGraphics g, int x, int y, int w, int h, float radius) {
+        final int tw = 250, th = 140;
+        if (glass == null) {
+            glass = new DynamicTexture(() -> "itemlook glass", new NativeImage(tw, th, false));
+            minecraft.getTextureManager().register(GLASS, glass);
+        }
+        if (System.nanoTime() - painted > 33_000_000L) {
+            painted = System.nanoTime();
+            float t = since(opened), r = radius * tw / w, glint = (t * .45f) % 2.6f - .5f;
+            int[] colors = {0x2B5CFF, 0x9A45FF, 0xFF5FA2, 0x19C6C0};
+            float[] sx = new float[4], sy = new float[4];
+            for (int i = 0; i < 4; i++) {
+                double a = t * (1 + .25 * i) + i * 1.7;
+                sx[i] = (float) ((i % 2 == 0 ? .22 : .78) + .24 * Math.sin(a));
+                sy[i] = (float) ((i < 2 ? .25 : .75) + .24 * Math.cos(a * 1.3));
+            }
+            NativeImage img = glass.getPixels();
+            for (int py = 0; py < th; py++) for (int px = 0; px < tw; px++) {
+                float u = px / (float) tw, v = py / (float) th;
+                int c = 0xFF3B4FB8;
+                for (int i = 0; i < 4; i++) {
+                    float dx = u - sx[i], dy = (v - sy[i]) * .72f, k = 1 - (dx * dx + dy * dy) / .38f;
+                    if (k > 0) c = ItemLook.mix(c, colors[i], k * k);
+                }
+                float d = Math.abs(u + v * .35f - glint), light = .14f * Math.max(0, 1 - v * 2.4f);
+                if (d < .2f) light += .18f * (1 - d / .2f) * (1 - d / .2f);
+                c = ItemLook.mix(c, 0xFFFFFF, light);
+                float cx = Math.max(Math.max(r - px, px - (tw - r)), 0), cy = Math.max(Math.max(r - py, py - (th - r)), 0);
+                img.setPixel(px, py, cx * cx + cy * cy > r * r ? 0 : c);
+            }
+            glass.upload();
+        }
+        g.blit(RenderPipelines.GUI_TEXTURED, GLASS, x, y, 0f, 0f, w, h, tw, th, tw, th, -1);
+    }
+
+    private void picture(GuiGraphics g, Art a, int x, int y, int size, int tint) {
+        if (a == null) return;
+        int frame = (int) (since(opened) * 10) % a.frames;
+        g.blit(RenderPipelines.GUI_TEXTURED, a.id, x, y, 0f, frame * a.size, size, size, a.size, a.size, a.size, a.size * a.frames, tint);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float pt) {
+        float dt = Math.min(.1f, since(last));
+        last = System.nanoTime();
+        hits.clear();
+        alpha = 1;
+        scale = Math.min(1.6f, Math.min(width / 520f, height / 300f));
+        ox = (width - W * scale) / 2;
+        oy = (height - H * scale) / 2;
+        if (pressedAt != 0) {
+            float t = since(pressedAt);
+            ox += (float) Math.sin(t * 70) * 8;
+            oy += (float) Math.cos(t * 55) * 8;
+            if (t > .9f) ItemLook.crash = true;
+        }
+        int lx = (int) ((mx - ox) / scale), ly = (int) ((my - oy) / scale);
+        g.pose().pushMatrix();
+        g.pose().translate(ox, oy);
+        g.pose().scale(scale, scale);
+
+        float open = ease(since(opened) / .7f);
+        if (open < 1) {          // a circle flies out of the centre and unfolds into the window
+            float grow = ease(open * 2), unfold = ease(open * 2 - 1);
+            int h = Math.max(4, (int) (H * grow)), w = (int) (h + (W - H) * unfold);
+            glass(g, (W - w) / 2, (H - h) / 2, w, h, h / 2f + (16 - h / 2f) * unfold);
+            g.pose().popMatrix();
+            return;
+        }
+        glass(g, 0, 0, W, H, 16);
+        tabs(g);
+        float k = ease(since(switched) / .35f);
+        alpha = k;
+        g.enableScissor(2, 44, W - 2, H - 2);
+        g.pose().pushMatrix();
+        g.pose().translate((1 - k) * 90, 0);
+        if (settings) settings(g);
+        else if (tab == 3) sounds(g);
+        else cards(g, lx, ly, dt);
+        g.pose().popMatrix();
+        g.disableScissor();
+        alpha = 1;
+
+        // gear
+        round(g, 12, H - 36, 24, 24, 12, col(0xFFFFFF, settings ? .55f : .25f));
+        text(g, "⚙", 24, H - 24, 1);
+        button(12, H - 36, 24, 24, () -> { settings = !settings; gearCat = Math.min(2, tab); switched = System.nanoTime(); });
+        destruct(g);
+        if (since(toastAt) < 2.5f) {
+            round(g, W / 2 - 130, H - 34, 260, 20, 10, col(0x0F1626, .85f));
+            text(g, toast, W / 2, H - 24, 1);
+        }
+        if (pressedAt != 0) g.fill(0, 0, W, H, col(0xFF1E1E, Math.min(.65f, since(pressedAt))));
+        g.pose().popMatrix();
+    }
+
+    private void tabs(GuiGraphics g) {
+        tabPos += (tab - tabPos) * .25f;
+        round(g, 12, 12, 432, 28, 14, col(0xFFFFFF, .15f));
+        round(g, 15 + Math.round(tabPos * 107), 15, 105, 22, 11, col(0xFFFFFF, .4f));
+        for (int i = 0; i < 4; i++) {
+            final int n = i;
+            text(g, TABS[i], 67 + i * 107, 26, tab == i ? 1 : .75f);
+            button(15 + i * 107, 15, 105, 22, () -> { if (tab != n || settings) { tab = n; settings = false; switched = System.nanoTime(); } });
+        }
+    }
+
+    private void check(GuiGraphics g, int cx, int cy, boolean on) {
+        round(g, cx - 10, cy - 10, 20, 20, 10, col(0xFFFFFF, on ? .95f : .2f));
+        if (on) text2(g, "✔", cx, cy);
+    }
+    private void text2(GuiGraphics g, String s, int cx, int cy) {
+        g.drawString(font, s, cx - font.width(s) / 2, cy - 4, col(0x1E5AC8, 1), false);
+    }
+
+    private void cards(GuiGraphics g, int lx, int ly, float dt) {
+        for (int i = 0; i < 4; i++) {
+            final int mode = i;
+            int x = 17 + i * 119;
+            boolean on = ItemLook.get("look." + tab, 0) == i;
+            boolean hover = lx >= x && lx < x + 109 && ly >= 60 && ly < 205;
+            lift[tab][i] += ((on || hover ? 1 : 0) - lift[tab][i]) * Math.min(1, dt * 12);
+            int y = 62 - Math.round(lift[tab][i] * 5);
+            if (on) round(g, x - 2, y - 2, 113, 149, 14, col(0x8FD0FF, .9f));
+            round(g, x, y, 109, 145, 12, col(0xFFFFFF, on ? .3f : .14f + .1f * lift[tab][i]));
+            int bob = (int) (Math.sin(since(opened) * 3 + i) * 2.5);
+            Art a = arts[tab][i];
+            if (i == 2) text(g, "✕", x + 54, y + 60, .8f);
+            else if (a == null) {
+                text(g, "+", x + 54, y + 50, 1);
+                text(g, "перетащи файл", x + 54, y + 72, .8f);
+            } else if (tab == 2) {
+                picture(g, a, x + 24, y + 12 + bob, 62, col(0xFFFFFF, 1));
+                picture(g, a, x + 33, y + 74 + bob, 44, col(0xB45AFF, 1));
+            } else picture(g, a, x + 17, y + 25 + bob, 75, col(0xFFFFFF, 1));
+            text(g, NAMES[tab][i], x + 54, y + 131, 1);
+            check(g, x + 54, 224, on);
+            button(x, 60, 109, 175, () -> ItemLook.set("look." + tab, mode));
+        }
+        if (ItemLook.get("look." + tab, 0) == 3) {
+            int def = tab == 1 ? 0 : 1, shape = ItemLook.get("shape." + tab, def);
+            String label = tab == 1 ? (shape == 0 ? "Форма: круг" : "Форма: тотем") : (shape == 1 ? "Форма: предмет" : "Форма: картинка");
+            round(g, 190, 246, 120, 18, 9, col(0xFFFFFF, .3f));
+            text(g, label, 250, 255, 1);
+            button(190, 246, 120, 18, () -> { ItemLook.set("shape." + tab, 1 - shape); rebuild(tab, 3); });
+        }
+    }
+
+    private void pills(GuiGraphics g, String[] names, int selected, java.util.function.IntConsumer pick) {
+        for (int i = 0; i < 3; i++) {
+            final int n = i;
+            round(g, 130 + i * 82, 50, 76, 18, 9, col(0xFFFFFF, selected == i ? .45f : .15f));
+            text(g, names[i], 168 + i * 82, 59, 1);
+            button(130 + i * 82, 50, 76, 18, () -> pick.accept(n));
+        }
+    }
+
+    private void sounds(GuiGraphics g) {
+        pills(g, new String[]{"Меч", "Тотем", "Яблоко"}, sub, n -> { sub = n; switched = System.nanoTime(); });
+        String[] names = {"Свой звук", "Обычный", "Загрузить"};
+        for (int i = 0; i < 3; i++) {
+            final int mode = i;
+            int x = 40 + i * 147;
+            boolean on = ItemLook.get("snd." + sub, 0) == i;
+            if (on) round(g, x - 2, 80, 130, 129, 14, col(0x8FD0FF, .9f));
+            round(g, x, 82, 126, 125, 12, col(0xFFFFFF, on ? .3f : .15f));
+            if (i == 2) text(g, "+ .ogg", x + 63, 135, 1);
+            else for (int j = 0; j < 11; j++) {
+                int h = on ? 4 + (int) (Math.abs(Math.sin(since(opened) * 7 + j * .9)) * 26) : 3 * (j % 3) + 3;
+                round(g, x + 22 + j * 8, 135 - h, 4, h * 2, 2, col(0xFFFFFF, on ? .95f : .5f));
+            }
+            text(g, names[i], x + 63, 190, 1);
+            check(g, x + 63, 224, on);
+            button(x, 82, 126, 155, () -> {
+                if (mode == 2 && !Files.exists(ItemLook.dir().resolve("sound_" + ItemLook.CATS[sub] + ".ogg"))) say("Перетащи сюда файл .ogg");
+                else ItemLook.set("snd." + sub, mode);
+            });
+        }
+    }
+
+    private void settings(GuiGraphics g) {
+        pills(g, new String[]{"Меч", "Тотем", "Яблоко"}, gearCat, n -> { gearCat = n; switched = System.nanoTime(); });
+        round(g, 16, 76, 150, 160, 12, col(0xFFFFFF, .15f));
+        Art a = arts[gearCat][ItemLook.get("look." + gearCat, 0)];
+        int s = (int) (80 * ItemLook.get("size." + gearCat, 100) / 100f * (1 + ItemLook.get("z." + gearCat, 0) / 400f));
+        picture(g, a, 91 - s / 2 + ItemLook.get("x." + gearCat, 0) / 5, 156 - s / 2 - ItemLook.get("y." + gearCat, 0) / 5, s, col(0xFFFFFF, 1));
+        if (a == null) text(g, "выключено", 91, 156, .8f);
+        round(g, 174, 76, 310, 160, 12, col(0xFFFFFF, .12f));
+        String[] keys = {"size", "x", "y", "z"}, names = {"Размер", "X", "Y", "Z"};
+        for (int i = 0; i < 4; i++) {
+            int y = 98 + i * 38, min = i == 0 ? 50 : -100, max = i == 0 ? 200 : 100;
+            int v = ItemLook.get(keys[i] + "." + gearCat, i == 0 ? 100 : 0);
+            float k = (v - min) / (float) (max - min);
+            text(g, names[i], 204, y, 1);
+            round(g, 236, y - 2, 200, 4, 2, col(0xFFFFFF, .3f));
+            round(g, 236, y - 2, Math.max(4, (int) (200 * k)), 4, 2, col(0x8FD0FF, 1));
+            round(g, 230 + (int) (200 * k), y - 6, 12, 12, 6, col(0xFFFFFF, 1));
+            text(g, i == 0 ? v + "%" : (v > 0 ? "+" : "") + v, 462, y, 1);
+            final int n = i;
+            button(230, y - 10, 212, 20, () -> slider = n);
+        }
+        round(g, 200, 246, 100, 18, 9, col(0xFFFFFF, .3f));
+        text(g, "Сбросить", 250, 255, 1);
+        button(200, 246, 100, 18, () -> {
+            ItemLook.set("size." + gearCat, 100);
+            for (String key : new String[]{"x", "y", "z"}) ItemLook.set(key + "." + gearCat, 0);
+        });
+    }
+
+    /** top right corner: first click lifts the dome, second click presses the button */
+    private void destruct(GuiGraphics g) {
+        int cx = 470, cy = 32;
+        if (domeAt != 0 && since(domeAt) > 5 && pressedAt == 0) domeAt = 0;
+        float open = domeAt == 0 ? 0 : ease(since(domeAt) / .5f);
+        if (open > 0) round(g, cx - 19, cy - 15, 38, 28, 14, col(0xFF2828, open * (.35f + .25f * (float) Math.sin(since(opened) * 6))));
+        round(g, cx - 17, cy - 2, 34, 14, 7, col(0x2D303E, 1));
+        int down = pressedAt != 0 ? 3 : 0;
+        round(g, cx - 11, cy - 8 + down, 22, 14, 7, col(0x96141E, 1));
+        round(g, cx - 11, cy - 11 + down, 22, 13, 6, col(0xEB323C, 1));
+        g.pose().pushMatrix();                      // glass dome, hinged on the right
+        g.pose().translate(cx + 18, cy + 3);
+        g.pose().rotate(open * 1.9f);
+        for (int i = 0; i < 18; i++) {
+            int half = (int) Math.sqrt(18 * 18 - (18 - i) * (18 - i));
+            g.fill(-18 - half, -18 + i, -18 + half, -17 + i, col(0xDCF0FF, .28f));
+        }
+        g.fill(-28, -13, -22, -11, col(0xFFFFFF, .9f));
+        g.pose().popMatrix();
+        button(cx - 19, cy - 18, 38, 32, () -> {
+            if (domeAt == 0) domeAt = System.nanoTime();
+            else if (since(domeAt) > .4f && pressedAt == 0) pressedAt = System.nanoTime();
+        });
+    }
+
+    private void say(String s) { toast = s; toastAt = System.nanoTime(); }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
+        if (e.button() != 0) return super.mouseClicked(e, dbl);
+        double x = (e.x() - ox) / scale, y = (e.y() - oy) / scale;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) {
+                h.run.run();
+                if (slider >= 0) drag(e.x());
+                return true;
+            }
+        }
+        return true;
+    }
+    private void drag(double mouseX) {
+        double k = Math.max(0, Math.min(1, ((mouseX - ox) / scale - 236) / 200));
+        String[] keys = {"size", "x", "y", "z"};
+        int min = slider == 0 ? 50 : -100, max = slider == 0 ? 200 : 100;
+        ItemLook.set(keys[slider] + "." + gearCat, (int) Math.round(min + k * (max - min)));
+    }
+    @Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        if (slider >= 0) drag(e.x());
+        return true;
+    }
+    @Override public boolean mouseReleased(MouseButtonEvent e) {
+        slider = -1;
+        return super.mouseReleased(e);
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        if (files.isEmpty()) return;
+        Path f = files.get(0);
+        String name = f.getFileName().toString().toLowerCase(Locale.ROOT);
+        try {
+            Files.createDirectories(ItemLook.dir());
+            if (tab == 3) {
+                if (!name.endsWith(".ogg") || !ItemLook.isVorbis(f)) { say("Нужен .ogg со звуком Vorbis, без видео"); return; }
+                Files.copy(f, ItemLook.dir().resolve("sound_" + ItemLook.CATS[sub] + ".ogg"), StandardCopyOption.REPLACE_EXISTING);
+                ItemLook.set("snd." + sub, 2);
+            } else {
+                if (!name.matches(".*\\.(png|jpg|jpeg|gif)$")) { say("Нужен PNG, JPG или GIF"); return; }
+                Files.copy(f, ItemLook.custom(tab), StandardCopyOption.REPLACE_EXISTING);
+                ItemLook.set("look." + tab, 3);
+                rebuild(tab, 3);
+            }
+            ItemLook.dirty = true;
+            say("Загружено");
+        } catch (IOException ex) { say("Не получилось прочитать файл"); }
+    }
+}
