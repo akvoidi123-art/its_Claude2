@@ -95,7 +95,7 @@ final class Glass {
         for (int i = 1; i <= 4; i++) Draw.rrect(g, -i * 2, -i * 2 + 4, w + i * 4, h + i * 4, R + i * 2, Draw.rgba(0x000000, 0.04f * a * (0.4f + op * 0.6f)));
         Draw.image(g, ID, 0, 0, w, h, R, Draw.rgba(0xFFFFFF, (0.12f + 0.84f * op) * a));
         // a little shade so that white text stays readable on bright spots
-        Draw.rrect(g, 0, 0, w, h, R, Draw.rgba(0x0A0F1E, 0.10f * a), Draw.rgba(0x0A0F1E, 0.30f * a));
+        Draw.rrect(g, 0, 0, w, h, R, Draw.rgba(0x0A0F1E, 0.04f * a), Draw.rgba(0x0A0F1E, 0.22f * a));
         Draw.outline(g, 0, 0, w, h, R, Draw.rgba(0xFFFFFF, 0.75f * a), Draw.rgba(0xFFFFFF, 0.22f * a));
         Draw.outline(g, 1, 1, w - 2, h - 2, R - 1, Draw.rgba(0xFFFFFF, 0.20f * a), Draw.rgba(0xFFFFFF, 0.05f * a));
     }
