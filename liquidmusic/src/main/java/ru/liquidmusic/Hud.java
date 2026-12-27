@@ -33,7 +33,7 @@ public final class Hud {
         lastNs = now;
         if (cur != shown) {
             List<Track> ctx = engine.context();
-            int a = ctx.indexOf(shown), b = ctx.indexOf(cur);
+            int a = shown == null ? -1 : ctx.indexOf(shown), b = cur == null ? -1 : ctx.indexOf(cur);
             dir = a >= 0 && b >= 0 && b < a && !(a == ctx.size() - 1 && b == 0) ? -1 : 1;
             shown = cur;
             start = now;
