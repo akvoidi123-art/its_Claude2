@@ -3,6 +3,8 @@ on:
   push:
     paths: ['itemlook/**', '.github/workflows/itemlook.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,3 +17,11 @@ jobs:
         run: chmod +x gradlew && ./gradlew build --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: itemlook-jar, path: itemlook/build/libs/*.jar }
+      - name: Publish to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view itemlook-latest >/dev/null 2>&1 || gh release create itemlook-latest --title "Item Look latest" --notes "Fabric 1.21.11"
+          JAR=$(ls itemlook/build/libs/itemlook-*.jar | grep -v sources | head -1)
+          cp "$JAR" /tmp/itemlook-latest.jar
+          gh release upload itemlook-latest /tmp/itemlook-latest.jar --clobber
