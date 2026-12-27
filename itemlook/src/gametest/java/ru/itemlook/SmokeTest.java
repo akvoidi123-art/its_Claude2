@@ -9,7 +9,7 @@ public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         ctx.getInput().resizeWindow(1600, 900);
-        ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeGui(); });
+        ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
         ctx.waitTicks(100);
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
