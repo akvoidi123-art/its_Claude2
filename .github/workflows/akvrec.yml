@@ -1,0 +1,27 @@
+name: akvrec
+on:
+  push:
+    paths: ['akvrec/**', '.github/workflows/akvrec.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - working-directory: akvrec
+        run: chmod +x gradlew && ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: akvrec-jar, path: akvrec/build/libs/*.jar }
+      - name: Publish to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view akvrec-latest >/dev/null 2>&1 || gh release create akvrec-latest --title "Akv Recorder latest" --notes "Fabric 1.21.11"
+          JAR=$(ls akvrec/build/libs/akvrec-*.jar | grep -v sources | head -1)
+          cp "$JAR" /tmp/akvrec-latest.jar
+          gh release upload akvrec-latest /tmp/akvrec-latest.jar --clobber
