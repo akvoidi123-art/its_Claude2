@@ -6,7 +6,13 @@ import net.minecraft.client.Screenshot;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.blaze3d.systems.RenderPass;
+import net.minecraft.client.renderer.RenderPipelines;
+import java.util.OptionalInt;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.nio.*;
@@ -24,6 +30,10 @@ public final class Rec {
     private static byte[][] pool;
     private static int next;
     private static int w, h;
+    private static GpuTexture small;
+    private static GpuTextureView smallView;
+    private static long copyNanos;
+    private static int copies;
     private static long started, nextGrab;
     private static Thread worker;
     static int shotDelay;
@@ -44,36 +54,55 @@ public final class Rec {
         nextGrab = Math.max(nextGrab + 1_000_000_000L / Config.fps, now - 5_000_000L);
         var target = Minecraft.getInstance().getMainRenderTarget();
         GpuTexture tex = target.getColorTexture();
-        int tw = target.width, th = target.height, px = tex.getFormat().pixelSize();
-        if (px != 4) return;
         int slot = -1;
         for (int i = 0; i < 3; i++) if (!busy[i]) { slot = i; break; }
         if (slot < 0) return;                       // the GPU is behind: skip, never wait
-        long size = (long) tw * th * px;
+        long size = (long) w * h * 4;
+        if (small == null || small.getWidth(0) != w || small.getHeight(0) != h) {
+            closeSmall();
+            small = RenderSystem.getDevice().createTexture(() -> "akvrec small",
+                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_SRC, TextureFormat.RGBA8, w, h, 1, 1);
+            smallView = RenderSystem.getDevice().createTextureView(small);
+        }
         if (gpu[slot] == null || gpu[slot].size() != size) {
             if (gpu[slot] != null) gpu[slot].close();
-            gpu[slot] = RenderSystem.getDevice().createBuffer(() -> "akvrec frame", GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, size);
+            gpu[slot] = RenderSystem.getDevice().createBuffer(() -> "akvrec frame", GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_HINT_CLIENT_STORAGE, size);
         }
         GpuBuffer buffer = gpu[slot];
         busy[slot] = true;
         int n = slot;
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToBuffer(tex, buffer, 0, () -> {
+        // the video card shrinks the frame itself, so only the video-sized picture is read back
+        try (RenderPass pass = encoder.createRenderPass(() -> "akvrec shrink", smallView, OptionalInt.empty())) {
+            pass.setPipeline(RenderPipelines.TRACY_BLIT);
+            pass.bindTexture("InSampler", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.draw(0, 3);
+        }
+        encoder.copyTextureToBuffer(small, buffer, 0, () -> {
             try (GpuBuffer.MappedView view = encoder.mapBuffer(buffer, true, false)) {
-                if (on) latest = copy(view.data(), tw, th);
+                if (on && size == (long) w * h * 4) latest = copy(view.data());
             } finally { busy[n] = false; }
         }, 0);
     }
 
-    /** RGBA rows, bottom first (ffmpeg flips them); a resized window is cropped to the starting size */
-    private static byte[] copy(ByteBuffer data, int tw, int th) {
+    /** RGBA rows, bottom first (ffmpeg flips them) */
+    private static byte[] copy(ByteBuffer data) {
+        long t = System.nanoTime();
         byte[] out = pool[next = (next + 1) % pool.length];
-        if (tw == w && th == h) data.get(0, out, 0, out.length);
-        else {
-            int row = Math.min(w, tw) * 4;
-            for (int y = 0; y < Math.min(h, th); y++) data.get(y * tw * 4, out, y * w * 4, row);
+        data.get(0, out, 0, out.length);
+        copyNanos += System.nanoTime() - t;
+        if (++copies % 120 == 0) {
+            AkvRec.LOG.info("copy of one frame: {} ms", copyNanos / 120 / 100_000 / 10.0);
+            copyNanos = 0;
         }
         return out;
+    }
+
+    private static void closeSmall() {
+        if (small == null) return;
+        smallView.close();
+        small.close();
+        small = null;
     }
 
     private static void save(NativeImage img) {
@@ -94,11 +123,15 @@ public final class Rec {
         if (worker != null && worker.isAlive()) { AkvRec.toast("Прошлая запись ещё сохраняется"); return; }
         if (!Ff.ready()) return;
         var target = Minecraft.getInstance().getMainRenderTarget();
-        w = target.width & ~1;
-        h = target.height & ~1;
+        int th = Config.res > 0 ? Math.min(Config.res, target.height) : target.height;
+        h = th & ~1;
+        w = (int) ((long) target.width * th / Math.max(1, target.height)) & ~1;
         if (w < 2 || h < 2) return;
         latest = null;
         pool = new byte[4][w * h * 4];
+        copyNanos = 0;
+        copies = 0;
+        AkvRec.LOG.info("recording {}x{} from a {}x{} window, {} fps, {}", w, h, target.width, target.height, Config.fps, Ff.encoder());
         started = nextGrab = System.nanoTime();
         on = true;
         worker = new Thread(Rec::record, "akvrec-record");
@@ -123,10 +156,10 @@ public final class Rec {
             var cmd = new java.util.ArrayList<>(List.of(Ff.path(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
                     "-s", w + "x" + h, "-r", "" + fps, "-i", "-", "-c:v", codec));
             cmd.addAll(List.of(quality.split(" ")));
-            String filter = Config.res > 0 && h > Config.res ? "vflip,scale=-2:" + Config.res + ":flags=fast_bilinear" : "vflip";
-            cmd.addAll(List.of("-vf", filter, "-pix_fmt", "yuv420p", video.toString()));
+            cmd.addAll(List.of("-vf", "vflip", "-pix_fmt", "yuv420p", video.toString()));
             Process p = new ProcessBuilder(cmd).redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(Config.dir().resolve("ffmpeg.log").toFile()).start();
+            Ff.lowerPriority(p);                     // the game goes first
             sound.setDaemon(true);
             sound.start();
             long written = 0;

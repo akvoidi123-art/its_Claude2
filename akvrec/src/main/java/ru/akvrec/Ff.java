@@ -53,6 +53,19 @@ final class Ff {
     /** the video card failed: use the processor until the game is restarted */
     static void gpuFailed() { encoder = "libx264"; }
 
+    /** Windows "below normal": the encoder only takes processor time the game does not need */
+    static void lowerPriority(Process p) {
+        if (!WINDOWS) return;
+        try {
+            var k = com.sun.jna.NativeLibrary.getInstance("kernel32");
+            var process = (com.sun.jna.Pointer) k.getFunction("OpenProcess")
+                    .invoke(com.sun.jna.Pointer.class, new Object[]{0x0200, 0, (int) p.pid()});
+            if (process == null) return;
+            k.getFunction("SetPriorityClass").invokeInt(new Object[]{process, 0x4000});
+            k.getFunction("CloseHandle").invokeInt(new Object[]{process});
+        } catch (Throwable e) { AkvRec.LOG.warn("priority", e); }
+    }
+
     static boolean run(List<String> cmd) {
         try {
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
