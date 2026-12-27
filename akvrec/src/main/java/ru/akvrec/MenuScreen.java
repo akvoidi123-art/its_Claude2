@@ -183,9 +183,9 @@ public class MenuScreen extends Screen {
             button(g, 180, y, 104, 16, soft(), () -> waiting = n);
             Ui.center(g, waiting == i ? "Нажми клавишу..." : Ui.key(Config.keys[i]), 232, y + 4, Ui.WHITE);
         }
-        option(g, 119, "Кадров в секунду", "" + Config.fps, () -> Config.fps = Config.fps == 60 ? 30 : 60);
+        option(g, 119, "Кадров в секунду", "" + Config.fps, () -> Config.fps = Config.fps == 60 ? 30 : Config.fps == 30 ? 20 : 60);
         option(g, 137, "Качество видео", Config.res == 0 ? "Как окно" : Config.res + "p",
-                () -> Config.res = Config.res == 1080 ? 720 : Config.res == 720 ? 0 : 1080);
+                () -> Config.res = Config.res == 1080 ? 720 : Config.res == 720 ? 480 : Config.res == 480 ? 0 : 1080);
         option(g, 155, "Кодировать на", Config.cpu ? "Процессоре" : "Авто", () -> Config.cpu = !Config.cpu);
         option(g, 173, "Мини-меню в углу", Config.mini ? "Вкл" : "Выкл", () -> Config.mini = !Config.mini);
         size(g, 191, "Размер меню", Config.menuScale, v -> Config.menuScale = v);
