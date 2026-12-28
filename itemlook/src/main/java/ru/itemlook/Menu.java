@@ -227,9 +227,11 @@ public class Menu extends Screen {
             round(g, 190, 246, 120, 18, 9, col(0xFFFFFF, .3f));
             text(g, label, 250, 255, 1);
             button(190, 246, 120, 18, () -> { ItemLook.set("shape." + tab, 1 - shape); rebuild(tab, 3); });
-            round(g, 320, 246, 162, 18, 9, col(0x8FD0FF, .38f));
-            text(g, "Выбрать фото из папки", 401, 255, .82f);
-            button(320, 246, 162, 18, () -> chooseItemImage(tab));
+            if (tab < 2) {
+                round(g, 320, 246, 162, 18, 9, col(0x8FD0FF, .38f));
+                text(g, "Выбрать фото из папки", 401, 255, .82f);
+                button(320, 246, 162, 18, () -> chooseItemImage(tab));
+            }
         }
     }
 
