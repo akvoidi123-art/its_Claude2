@@ -40,15 +40,36 @@ public final class VisualsMenu extends Screen {
     private void save(String key, int value) { ItemLook.set("visuals." + key, value); }
 
     private void panel(GuiGraphics g, int x, int y, int w, int h, int fill, int edge) {
-        g.fill(x, y, x+w, y+h, alpha(fill, .78f));
-        g.fill(x, y, x+w, y+1, alpha(edge, .9f));
-        g.fill(x, y+h-1, x+w, y+h, alpha(edge, .55f));
-        g.fill(x, y, x+1, y+h, alpha(edge, .7f));
-        g.fill(x+w-1, y, x+w, y+h, alpha(edge, .7f));
+        if (style == 0) {
+            g.fill(x, y, x+w, y+h, 0xD02D2D35);
+            g.fill(x, y, x+w, y+2, 0xFFB7B7C2);
+            g.fill(x, y+h-2, x+w, y+h, 0xFF17171D);
+            g.fill(x, y, x+2, y+h, 0xFFB7B7C2);
+            g.fill(x+w-2, y, x+w, y+h, 0xFF17171D);
+        } else if (style == 1) {
+            g.fill(x, y, x+w, y+h, alpha(0x100C20, .92f));
+            g.fill(x, y, x+w, y+1, alpha(edge, .95f));
+            g.fill(x, y+h-1, x+w, y+h, alpha(edge, .75f));
+            g.fill(x, y, x+1, y+h, alpha(0xFF4ACB, .75f));
+            g.fill(x+w-1, y, x+w, y+h, alpha(0x42E9FF, .75f));
+            if (((x + y) / 7) % 2 == 0) g.fill(x+5,y+2,x+Math.min(w-5, w/3),y+3,alpha(0xFF4ACB,.8f));
+        } else {
+            g.fill(x, y, x+w, y+h, alpha(fill, .58f));
+            g.fill(x, y, x+w, y+1, alpha(0xFFFFFF, .7f));
+            g.fill(x, y+h-1, x+w, y+h, alpha(edge, .8f));
+            g.fill(x, y, x+1, y+h, alpha(0xFFFFFF, .42f));
+            g.fill(x+w-1, y, x+w, y+h, alpha(edge, .7f));
+            g.fill(x+3,y+3,x+w-3,y+4,alpha(0xFFFFFF,.13f));
+        }
     }
 
     private void label(GuiGraphics g, String value, int cx, int cy, int color, float a) {
-        g.drawString(font, value, cx-font.width(value)/2, cy-font.height/2, alpha(color,a));
+        int x = cx-font.width(value)/2, y = cy-font.height/2;
+        if (style == 1) {
+            g.drawString(font, value, x-1, y, alpha(0xFF4ACB,a*.55f));
+            g.drawString(font, value, x+1, y, alpha(0x42E9FF,a*.55f));
+        }
+        g.drawString(font, value, x, y, alpha(color,a));
     }
 
     private void button(GuiGraphics g, String value, int x, int y, int w, int h, int tint, boolean danger, Runnable action) {
@@ -142,7 +163,7 @@ public final class VisualsMenu extends Screen {
                 for(int i=0;i<3;i++){final int n=i;button(g,levels[i],left+i*116,y+232,108,30,i==intensity?a:0x77718A,false,()->{intensity=n;save("intensity",n);});}
                 button(g,animations?"Анимации: включены":"Анимации: выключены",center-125,y+278,250,30,a,false,()->{animations=!animations;save("animations",animations?1:0);});
             } else {
-                String[] history={"1.0.0 — начало Plushki","1.1.0 — новые предметы и настройки","1.2.0 — эффекты и улучшения","1.3.0 — оформление GUI","1.4.0 — библиотека изображений","1.5.0 — расширение GUI и эффектов","1.6.0 — Plushki Visuals"};
+                String[] history={"1.3.0 — стили оформления GUI","1.3.1 — исправления интерфейса","1.3.2 — выбор изображений GUI","1.4.0 — библиотека изображений","1.5.0 — расширение настроек и эффектов","1.6.0 — Plushki Visuals"};
                 for(int i=0;i<history.length;i++) label(g,history[i],center,(int)(height*.29f)+i*25,0xFFFFFF,.95f);
             }
             button(g,"← Назад",center-90,height-58,180,34,a,false,()->changePage("home"));
