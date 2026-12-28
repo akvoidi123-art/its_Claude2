@@ -59,6 +59,7 @@ public class ItemLook implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("itemlook", "effects"), Effects::renderHud);
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
             try (var in = Files.newInputStream(dir().resolve("config.properties"))) { CFG.load(in); } catch (IOException ignored) { }
+            ImageLibrary.ensure();
             // the pack keeps copies of the sounds, so it must be rebuilt after the mod is updated
             String version = FabricLoader.getInstance().getModContainer("itemlook").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
             if (!Files.exists(pack().resolve("pack.mcmeta")) || !version.equals(CFG.getProperty("version"))) {
