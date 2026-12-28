@@ -79,14 +79,14 @@ public class Menu extends Screen {
     }
     private void button(int x, int y, int w, int h, Runnable run) { hits.add(new Hit(x, y, w, h, run)); }
 
-    /** shimmering glass, repainted 30 times a second; the corner radius is baked into the picture */
+    /** shimmering glass, cached and refreshed at a modest 10 FPS; the corner radius is baked into the picture */
     private void glass(GuiGraphics g, int x, int y, int w, int h, float radius) {
-        final int tw = 250, th = 140;
+        final int tw = 125, th = 70;
         if (glass == null) {
             glass = new DynamicTexture(() -> "itemlook glass", new NativeImage(tw, th, false));
             minecraft.getTextureManager().register(GLASS, glass);
         }
-        if (System.nanoTime() - painted > 33_000_000L) {
+        if (System.nanoTime() - painted > 100_000_000L) {
             painted = System.nanoTime();
             float t = since(opened), r = radius * tw / w, glint = (t * .45f) % 2.6f - .5f;
             int[] colors = {0x2B5CFF, 0x9A45FF, 0xFF5FA2, 0x19C6C0};
