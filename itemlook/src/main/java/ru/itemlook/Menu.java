@@ -277,12 +277,23 @@ public class Menu extends Screen {
         text(g, "3,5 сердца — обычно; 1,5 сердца — критически", 250, 96, .8f);
         pills(g, new String[]{"Выключено", "Включено"}, ItemLook.get("effect.health", 1), 110, 110,
                 n -> { ItemLook.set("effect.health", n); Effects.resetHealth(); });
-        round(g, 28, 148, 444, 88, 14, col(0xFFFFFF, .15f));
-        text(g, "Посмертные фразочки", 250, 166, 1);
-        text(g, "Поверх стандартного экрана смерти Minecraft", 250, 186, .8f);
-        pills(g, new String[]{"Выкл.", "Агрессивный", "Спокойный"}, ItemLook.get("effect.death", 0), 205, 104,
-                n -> ItemLook.set("effect.death", n));
-        text(g, "Картинки и колокольчик берутся из твоих файлов", 250, 257, .75f);
+        round(g, 28, 148, 444, 118, 14, col(0xFFFFFF, .15f));
+        text(g, "Посмертные фразочки", 250, 164, 1);
+        text(g, "Чёрный экран, фраза и автоворождение через 2,5 секунды", 250, 183, .8f);
+        pills(g, new String[]{"Выкл.", "Агрессивный", "Спокойный"}, ItemLook.get("effect.death", 0), 201, 104,
+                n -> {
+                    ItemLook.set("effect.death", n);
+                    ItemLook.set("effect.autorespawn", n == 0 ? 0 : 1);
+                    Effects.resetDeath();
+                });
+        text(g, "Автореспавн", 250, 229, .85f);
+        pills(g, new String[]{"Выключен", "Включён"}, ItemLook.get("effect.autorespawn", ItemLook.get("effect.death", 0) == 0 ? 0 : 1), 244, 112,
+                n -> {
+                    ItemLook.set("effect.autorespawn", n);
+                    if (n == 0) ItemLook.set("effect.death", 0);
+                    Effects.resetDeath();
+                });
+        text(g, "Фраза держится 3 секунды; исходные картинки не меняются", 250, 273, .7f);
     }
 
     private void settings(GuiGraphics g) {
