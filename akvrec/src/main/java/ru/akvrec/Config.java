@@ -13,7 +13,6 @@ final class Config {
     static int res = 1080;
     static float menuScale = 1, miniScale = 1, menuX = 0.5f, menuY = 0.5f, miniX = 1, miniY = 0;
     static boolean cpu;
-    static boolean after = true;      // compress when the recording is over
     static boolean later = true;      // light file while playing, compress after the recording
     static boolean mic = true, mini = true, collapsed;
 
@@ -32,7 +31,6 @@ final class Config {
             mic = Boolean.parseBoolean(p.getProperty("mic", "true"));
             mini = Boolean.parseBoolean(p.getProperty("mini", "true"));
             cpu = Boolean.parseBoolean(p.getProperty("cpu", "false"));
-            after = Boolean.parseBoolean(p.getProperty("after", "true"));
             later = Boolean.parseBoolean(p.getProperty("later", "true"));
             res = Integer.parseInt(p.getProperty("res", "1080"));
             menuScale = Float.parseFloat(p.getProperty("menuScale", "1"));
@@ -53,7 +51,6 @@ final class Config {
         p.setProperty("mini", "" + mini);
         p.setProperty("res", "" + res);
         p.setProperty("cpu", "" + cpu);
-        p.setProperty("after", "" + after);
         p.setProperty("later", "" + later);
         p.setProperty("menuScale", "" + menuScale);
         p.setProperty("miniScale", "" + miniScale);
