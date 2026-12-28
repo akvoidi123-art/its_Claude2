@@ -15,7 +15,7 @@ import net.minecraft.resources.Identifier;
 
 public class Menu extends Screen {
     private static final int W = 500, H = 280;
-    private static final String[] TABS = {"Мечи", "Тотемы", "Яблоки", "Звуки", "Эффекты"};
+    private static final String[] TABS = {"Мечи", "Тотемы", "Яблоки", "Звуки", "Эффекты", "GUI"};
     private static final String[][] NAMES = {
             {"Меч с картинкой", "Кнут", "Выкл", "Своя"}, {"Круглый", "Тотем", "Выкл", "Своё"}, {"Яблоко", "Без фона", "Выкл", "Своя"}};
     private record Hit(int x, int y, int w, int h, Runnable run) { }
@@ -23,7 +23,7 @@ public class Menu extends Screen {
     private final List<Hit> hits = new ArrayList<>();
     private final Art[][] arts = new Art[3][4];
     private final float[][] lift = new float[3][4];
-    private int tab, sub, bowSub, gearCat, slider = -1;
+    private int tab, sub, bowSub, gearCat, slider = -1, guiIndex;
     private boolean settings;
     private final long opened = System.nanoTime();
     private long switched = opened, domeAt, pressedAt, painted, last = opened, toastAt;
@@ -177,11 +177,11 @@ public class Menu extends Screen {
     private void tabs(GuiGraphics g) {
         tabPos += (tab - tabPos) * .25f;
         round(g, 12, 12, 432, 28, 14, col(0xFFFFFF, .15f));
-        round(g, 15 + Math.round(tabPos * 87), 15, 84, 22, 11, col(0xFFFFFF, .4f));
-        for (int i = 0; i < 5; i++) {
+        round(g, 14 + Math.round(tabPos * 72), 15, 69, 22, 11, col(0xFFFFFF, .4f));
+        for (int i = 0; i < TABS.length; i++) {
             final int n = i;
-            text(g, TABS[i], 57 + i * 87, 26, tab == i ? 1 : .75f);
-            button(15 + i * 87, 15, 84, 22, () -> { if (tab != n || settings) { tab = n; settings = false; switched = System.nanoTime(); } });
+            text(g, TABS[i], 48 + i * 72, 26, tab == i ? 1 : .75f);
+            button(14 + i * 72, 15, 69, 22, () -> { if (tab != n || settings) { tab = n; settings = false; switched = System.nanoTime(); } });
         }
     }
 
@@ -296,6 +296,56 @@ public class Menu extends Screen {
         text(g, "Фраза держится 3 секунды; исходные картинки не меняются", 250, 273, .7f);
     }
 
+    private void guiSkins(GuiGraphics g) {
+        String id = GuiSkins.IDS[guiIndex];
+        String label = GuiSkins.LABELS[guiIndex];
+        round(g, 18, 49, 464, 27, 12, col(0xFFFFFF, .14f));
+        text(g, "ФОН ИНТЕРФЕЙСА", 91, 63, .85f);
+        text(g, label, 287, 63, 1);
+        button(212, 51, 24, 23, () -> { guiIndex = (guiIndex + GuiSkins.IDS.length - 1) % GuiSkins.IDS.length; switched = System.nanoTime(); });
+        button(338, 51, 24, 23, () -> { guiIndex = (guiIndex + 1) % GuiSkins.IDS.length; switched = System.nanoTime(); });
+        round(g, 18, 82, 184, 137, 12, col(0xFFFFFF, .15f));
+        GuiSkins.preview(g, id, 27, 91, 166, 119);
+        if (!GuiSkins.hasImage(id)) {
+            text(g, "Перетащи PNG/JPG", 110, 145, .95f);
+            text(g, "для этого интерфейса", 110, 162, .75f);
+        }
+        round(g, 212, 82, 270, 137, 12, col(0xFFFFFF, .12f));
+        String[] keys = {"opacity", "scale", "x", "y"};
+        String[] names = {"Прозрачность", "Размер", "Смещение X", "Смещение Y"};
+        int[] defs = {58, 100, 0, 0};
+        int[] mins = {10, 50, -40, -40}, maxs = {100, 150, 40, 40};
+        for (int i = 0; i < keys.length; i++) {
+            int y = 101 + i * 29;
+            int value = ItemLook.get("gui." + keys[i] + "." + id, defs[i]);
+            text(g, names[i], 278, y, .9f);
+            text(g, i == 0 ? value + "%" : i == 1 ? value + "%" : (value > 0 ? "+" : "") + value, 422, y, .9f);
+            round(g, 442, y - 10, 17, 17, 8, col(0xFFFFFF, .18f));
+            text(g, "−", 450, y - 1, 1);
+            button(442, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[i] + "." + id,
+                    Math.max(mins[i], ItemLook.get("gui." + keys[i] + "." + id, defs[i]) - (i == 0 ? 5 : 5))));
+            round(g, 462, y - 10, 17, 17, 8, col(0xFFFFFF, .18f));
+            text(g, "+", 470, y - 1, 1);
+            button(462, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[i] + "." + id,
+                    Math.min(maxs[i], ItemLook.get("gui." + keys[i] + "." + id, defs[i]) + 5)));
+        }
+        round(g, 18, 226, 464, 42, 12, col(0xFFFFFF, .13f));
+        text(g, GuiSkins.hasImage(id) ? "Фон установлен · перетащи другой, чтобы заменить" : "Фон не установлен · перетащи сюда изображение",
+                250, 237, .8f);
+        round(g, 24, 247, 211, 16, 8, col(0xFFFFFF, .22f));
+        text(g, "Применить ко всем", 129, 255, .85f);
+        button(24, 247, 211, 16, () -> {
+            if (GuiSkins.applyToAll(id, false)) say("Фон применён ко всем интерфейсам");
+            else say("Сначала загрузи изображение");
+        });
+        round(g, 245, 247, 229, 16, 8, col(0xFFFFFF, .22f));
+        text(g, "Только без своего фона", 359, 255, .85f);
+        button(245, 247, 229, 16, () -> {
+            if (GuiSkins.applyToAll(id, true)) say("Фон добавлен в пустые интерфейсы");
+            else say("Сначала загрузи изображение");
+        });
+    }
+
     private void settings(GuiGraphics g) {
         pills(g, new String[]{"Меч", "Тотем", "Яблоко"}, gearCat, 50, 76, n -> { gearCat = n; switched = System.nanoTime(); });
         round(g, 16, 76, 150, 160, 12, col(0xFFFFFF, .15f));
@@ -392,6 +442,10 @@ public class Menu extends Screen {
                 if (!name.endsWith(".ogg") || !ItemLook.isVorbis(f)) { say("Нужен .ogg со звуком Vorbis, без видео"); return; }
                 Files.copy(f, ItemLook.dir().resolve("sound_" + ItemLook.CATS[soundCat()] + ".ogg"), StandardCopyOption.REPLACE_EXISTING);
                 ItemLook.set("snd." + soundCat(), 2);
+            } else if (tab == 5) {
+                if (!name.matches(".*\\.(png|jpg|jpeg)$")) { say("Для фона GUI нужен PNG или JPG"); return; }
+                Files.copy(f, GuiSkins.path(GuiSkins.IDS[guiIndex]), StandardCopyOption.REPLACE_EXISTING);
+                GuiSkins.reload(GuiSkins.IDS[guiIndex]);
             } else {
                 if (!name.matches(".*\\.(png|jpg|jpeg|gif)$")) { say("Нужен PNG, JPG или GIF"); return; }
                 Files.copy(f, ItemLook.custom(tab), StandardCopyOption.REPLACE_EXISTING);

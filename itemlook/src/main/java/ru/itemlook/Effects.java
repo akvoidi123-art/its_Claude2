@@ -21,8 +21,8 @@ public final class Effects {
  private static long alertAt=-1,nextAlertAt,deathAt;
  private static boolean critical,wasDead,rareAlert,respawnSent;
  private static String deathLine;
- private static final String[] AGGRESSIVE={"позорник...","ezz...","тебя удалили?","лёгкая прогулка","даже не вспотел","без шансов","спасибо за фраг","какой ужас...","нищеброд..."};
- private static final String[] CALM={"тренируйся!","в следующий раз повезёт","не сдавайся!","бывает и такое","почти получилось","попробуй ещё раз","ты справишься!"};
+ private static final String[] AGGRESSIVE={"ezz...","нищеброд...","лох...","нуб...","лошара...","бомж...","нищук...","голодранец...","слабак...","дно...","позор...","отброс..."};
+ private static final String[] CALM={"ты сможешь!","не унывай!","бывает!","ещё одна попытка!","всё впереди!","держись!","не сдавайся!","почти получилось!","удачи в следующий раз!","верь в себя!"};
  private static final long DEATH_SCREEN_MS=3000L;
  private static final long AUTO_RESPAWN_MS=2500L;
  private Effects(){}
