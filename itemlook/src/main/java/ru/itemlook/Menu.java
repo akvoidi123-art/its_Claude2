@@ -324,7 +324,7 @@ public class Menu extends Screen {
             round(g, 442, y - 10, 17, 17, 8, col(0xFFFFFF, .18f));
             text(g, "−", 450, y - 1, 1);
             button(442, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[n] + "." + id,
-                    Math.max(mins[n], ItemLook.get("gui." + keys[n] + "." + id, defs[n]) - 5));
+                    Math.max(mins[n], ItemLook.get("gui." + keys[n] + "." + id, defs[n]) - 5)));
             round(g, 462, y - 10, 17, 17, 8, col(0xFFFFFF, .18f));
             text(g, "+", 470, y - 1, 1);
             button(462, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[n] + "." + id,
