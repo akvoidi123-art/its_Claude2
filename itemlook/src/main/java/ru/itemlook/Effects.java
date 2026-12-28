@@ -117,13 +117,12 @@ public final class Effects {
 
  private static void renderDeathOverlay(GuiGraphics g,boolean deathScreen){
   var mc=Minecraft.getInstance();
-  if(!deathFeatureEnabled())return;
-  int sw=mc.getWindow().getGuiScaledWidth(),sh=mc.getWindow().getGuiScaledHeight();
-  // Keep the title overlay above the vanilla death screen and briefly after respawning.
-  g.fill(0,0,sw,sh,0xFF000000);
-  if(deathLine==null)return;
+  if(!deathFeatureEnabled()||deathLine==null)return;
   long age=System.currentTimeMillis()-deathAt;
   if(age>=DEATH_SCREEN_MS)return;
+  int sw=mc.getWindow().getGuiScaledWidth(),sh=mc.getWindow().getGuiScaledHeight();
+  // Only cover the game while an actual death message is active.
+  g.fill(0,0,sw,sh,0xFF000000);
   if(age<500L)return;
 
   float fadeIn=Math.max(0f,Math.min(1f,(age-500L)/450f));
