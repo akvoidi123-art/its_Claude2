@@ -108,7 +108,7 @@ public final class GuiSkins {
             String[] keys={"opacity","scale","x","y"};
             for (String id:IDS) {
                 if (onlyMissing && hasImage(id)) continue;
-                Files.copy(path(source),path(id),StandardCopyOption.REPLACE_EXISTING);
+                if (!source.equals(id)) Files.copy(path(source),path(id),StandardCopyOption.REPLACE_EXISTING);
                 for (int i=0;i<keys.length;i++)
                     ItemLook.set("gui."+keys[i]+"."+id,ItemLook.get("gui."+keys[i]+"."+source,defaults[i]));
                 reload(id);
