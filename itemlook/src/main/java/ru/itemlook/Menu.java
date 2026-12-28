@@ -279,7 +279,7 @@ public class Menu extends Screen {
                 n -> { ItemLook.set("effect.health", n); Effects.resetHealth(); });
         round(g, 28, 148, 444, 118, 14, col(0xFFFFFF, .15f));
         text(g, "Посмертные фразочки", 250, 164, 1);
-        text(g, "Чёрный экран, фраза и автоворождение через 2,5 секунды", 250, 183, .8f);
+        text(g, "Чёрный экран, фраза и автореспавн через 2,5 секунды", 250, 183, .8f);
         pills(g, new String[]{"Выкл.", "Агрессивный", "Спокойный"}, ItemLook.get("effect.death", 0), 201, 104,
                 n -> {
                     ItemLook.set("effect.death", n);
