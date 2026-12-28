@@ -15,6 +15,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -55,6 +56,7 @@ public class ItemLook implements ClientModInitializer {
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("itemlook", "main"));
         KeyMapping key = KeyBindingHelper.registerKeyBinding(
                 new KeyMapping("key.itemlook.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("itemlook", "effects"), Effects::renderHud);
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
             try (var in = Files.newInputStream(dir().resolve("config.properties"))) { CFG.load(in); } catch (IOException ignored) { }
             // the pack keeps copies of the sounds, so it must be rebuilt after the mod is updated
@@ -75,6 +77,7 @@ public class ItemLook implements ClientModInitializer {
             boolean apple = p.isUsingItem() && (use.is(Items.GOLDEN_APPLE) || use.is(Items.ENCHANTED_GOLDEN_APPLE));
             if (apple && p.getUseItemRemainingTicks() <= 1 && !eating) { eating = true; play(2); }
             if (!apple) eating = false;
+            Effects.tick(mc);
         });
         ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> Combat.spawned(entity));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -308,6 +311,8 @@ public class ItemLook implements ClientModInitializer {
                 }
                 events.add("\"" + CATS[i] + "\":{\"sounds\":[" + String.join(",", names) + "]}");
             }
+            try (var in = res("health_alert.ogg")) { Files.copy(in, assets.resolve("itemlook/sounds/health_alert.ogg")); }
+            events.add("\"health_alert\":{\"sounds\":[\"itemlook:health_alert\"]}");
             write(assets.resolve("itemlook/sounds.json"), "{" + String.join(",", events) + "}");
             if (get("snd.1", 0) != 1)
                 write(assets.resolve("minecraft/sounds.json"), "{\"item.totem.use\":{\"replace\":true,\"sounds\":[\"itemlook:totem\"]}}");

@@ -15,7 +15,7 @@ import net.minecraft.resources.Identifier;
 
 public class Menu extends Screen {
     private static final int W = 500, H = 280;
-    private static final String[] TABS = {"Мечи", "Тотемы", "Яблоки", "Звуки"};
+    private static final String[] TABS = {"Мечи", "Тотемы", "Яблоки", "Звуки", "Эффекты"};
     private static final String[][] NAMES = {
             {"Меч с картинкой", "Кнут", "Выкл", "Своя"}, {"Круглый", "Тотем", "Выкл", "Своё"}, {"Яблоко", "Без фона", "Выкл", "Своя"}};
     private record Hit(int x, int y, int w, int h, Runnable run) { }
@@ -155,6 +155,7 @@ public class Menu extends Screen {
         g.pose().translate((1 - k) * 90, 0);
         if (settings) settings(g);
         else if (tab == 3) sounds(g);
+        else if (tab == 4) effects(g);
         else cards(g, lx, ly, dt);
         g.pose().popMatrix();
         g.disableScissor();
@@ -176,11 +177,11 @@ public class Menu extends Screen {
     private void tabs(GuiGraphics g) {
         tabPos += (tab - tabPos) * .25f;
         round(g, 12, 12, 432, 28, 14, col(0xFFFFFF, .15f));
-        round(g, 15 + Math.round(tabPos * 107), 15, 105, 22, 11, col(0xFFFFFF, .4f));
-        for (int i = 0; i < 4; i++) {
+        round(g, 15 + Math.round(tabPos * 87), 15, 84, 22, 11, col(0xFFFFFF, .4f));
+        for (int i = 0; i < 5; i++) {
             final int n = i;
-            text(g, TABS[i], 67 + i * 107, 26, tab == i ? 1 : .75f);
-            button(15 + i * 107, 15, 105, 22, () -> { if (tab != n || settings) { tab = n; settings = false; switched = System.nanoTime(); } });
+            text(g, TABS[i], 57 + i * 87, 26, tab == i ? 1 : .75f);
+            button(15 + i * 87, 15, 84, 22, () -> { if (tab != n || settings) { tab = n; settings = false; switched = System.nanoTime(); } });
         }
     }
 
@@ -268,6 +269,20 @@ public class Menu extends Screen {
                 }
             });
         }
+    }
+
+    private void effects(GuiGraphics g) {
+        round(g, 28, 58, 444, 78, 14, col(0xFFFFFF, .15f));
+        text(g, "Предупреждение о низком здоровье", 250, 76, 1);
+        text(g, "3,5 сердца — обычно; 1,5 сердца — критически", 250, 96, .8f);
+        pills(g, new String[]{"Выключено", "Включено"}, ItemLook.get("effect.health", 1), 110, 110,
+                n -> { ItemLook.set("effect.health", n); Effects.resetHealth(); });
+        round(g, 28, 148, 444, 88, 14, col(0xFFFFFF, .15f));
+        text(g, "Посмертные фразочки", 250, 166, 1);
+        text(g, "Поверх стандартного экрана смерти Minecraft", 250, 186, .8f);
+        pills(g, new String[]{"Выкл.", "Агрессивный", "Спокойный"}, ItemLook.get("effect.death", 0), 205, 104,
+                n -> ItemLook.set("effect.death", n));
+        text(g, "Картинки и колокольчик берутся из твоих файлов", 250, 257, .75f);
     }
 
     private void settings(GuiGraphics g) {

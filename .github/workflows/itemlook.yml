@@ -13,11 +13,17 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Convert the supplied bell audio to Minecraft Vorbis
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -y -i itemlook/src/main/resources/assets/itemlook/res/kolokolnia.mp3 -vn -c:a libvorbis -q:a 5 itemlook/src/main/resources/assets/itemlook/res/health_alert.ogg
       - working-directory: itemlook
         run: chmod +x gradlew && ./gradlew build --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: itemlook-jar, path: itemlook/build/libs/*.jar }
       - name: Publish to the release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
