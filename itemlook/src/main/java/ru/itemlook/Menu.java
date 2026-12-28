@@ -2,6 +2,9 @@ package ru.itemlook;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import java.awt.image.BufferedImage;
+import java.awt.EventQueue;
+import javax.swing.JFileChooser;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -24,7 +27,7 @@ public class Menu extends Screen {
     private final Art[][] arts = new Art[3][4];
     private final float[][] lift = new float[3][4];
     private int tab, sub, bowSub, gearCat, slider = -1, guiIndex;
-    private boolean settings;
+    private boolean settings, guiPicker;
     private final long opened = System.nanoTime();
     private long switched = opened, domeAt, pressedAt, painted, last = opened, toastAt;
     private float tabPos, scale = 1, ox, oy, alpha = 1;
@@ -302,13 +305,34 @@ public class Menu extends Screen {
         String label = GuiSkins.LABELS[guiIndex];
         round(g, 18, 49, 464, 27, 12, col(0xFFFFFF, .14f));
         text(g, "ФОН ИНТЕРФЕЙСА", 91, 63, .85f);
-        text(g, label, 287, 63, 1);
-        button(212, 51, 24, 23, () -> { guiIndex = (guiIndex + GuiSkins.IDS.length - 1) % GuiSkins.IDS.length; switched = System.nanoTime(); });
-        button(338, 51, 24, 23, () -> { guiIndex = (guiIndex + 1) % GuiSkins.IDS.length; switched = System.nanoTime(); });
+        round(g, 174, 51, 205, 23, 11, col(0xFFFFFF, guiPicker ? .42f : .22f));
+        text(g, guiPicker ? "Выбери интерфейс ↓" : label + "  ▾", 276, 63, 1);
+        button(174, 51, 205, 23, () -> guiPicker = !guiPicker);
+        round(g, 389, 51, 38, 23, 11, col(0xFFFFFF, .2f));
+        text(g, "‹", 408, 63, 1);
+        button(389, 51, 38, 23, () -> { guiIndex = (guiIndex + GuiSkins.IDS.length - 1) % GuiSkins.IDS.length; guiPicker = false; switched = System.nanoTime(); });
+        round(g, 432, 51, 38, 23, 11, col(0xFFFFFF, .2f));
+        text(g, "›", 451, 63, 1);
+        button(432, 51, 38, 23, () -> { guiIndex = (guiIndex + 1) % GuiSkins.IDS.length; guiPicker = false; switched = System.nanoTime(); });
+
+        if (guiPicker) {
+            round(g, 18, 82, 464, 185, 12, col(0x111827, .94f));
+            for (int i = 0; i < GuiSkins.LABELS.length; i++) {
+                final int selected = i;
+                int colIndex = i % 3, rowIndex = i / 3;
+                int x = 27 + colIndex * 151, y = 90 + rowIndex * 24;
+                boolean active = i == guiIndex;
+                round(g, x, y, 143, 20, 8, col(0xFFFFFF, active ? .48f : .13f));
+                text(g, GuiSkins.LABELS[i], x + 71, y + 10, 1);
+                button(x, y, 143, 20, () -> { guiIndex = selected; guiPicker = false; switched = System.nanoTime(); });
+            }
+            return;
+        }
+
         round(g, 18, 82, 184, 137, 12, col(0xFFFFFF, .15f));
         GuiSkins.preview(g, id, 27, 91, 166, 119);
         if (!GuiSkins.hasImage(id)) {
-            text(g, "Перетащи PNG/JPG", 110, 145, .95f);
+            text(g, "Добавь фото ниже", 110, 145, .95f);
             text(g, "для этого интерфейса", 110, 162, .75f);
         }
         round(g, 212, 82, 270, 137, 12, col(0xFFFFFF, .12f));
@@ -331,20 +355,45 @@ public class Menu extends Screen {
             button(462, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[n] + "." + id,
                     Math.min(maxs[n], ItemLook.get("gui." + keys[n] + "." + id, defs[n]) + 5)));
         }
-        round(g, 18, 226, 464, 42, 12, col(0xFFFFFF, .13f));
-        text(g, GuiSkins.hasImage(id) ? "Фон установлен · перетащи другой, чтобы заменить" : "Фон не установлен · перетащи сюда изображение",
-                250, 237, .8f);
-        round(g, 24, 247, 211, 16, 8, col(0xFFFFFF, .22f));
-        text(g, "Применить ко всем", 129, 255, .85f);
-        button(24, 247, 211, 16, () -> {
+        round(g, 18, 226, 145, 18, 9, col(0x8FD0FF, .48f));
+        text(g, GuiSkins.hasImage(id) ? "Заменить фото" : "＋ Добавить фото", 90, 235, .95f);
+        button(18, 226, 145, 18, () -> chooseGuiImage(id));
+        round(g, 170, 226, 312, 18, 9, col(0xFFFFFF, .13f));
+        text(g, "Можно также перетащить PNG/JPG в окно", 326, 235, .8f);
+        round(g, 18, 247, 224, 18, 9, col(0xFFFFFF, .22f));
+        text(g, "Применить ко всем", 130, 256, .85f);
+        button(18, 247, 224, 18, () -> {
             if (GuiSkins.applyToAll(id, false)) say("Фон применён ко всем интерфейсам");
-            else say("Сначала загрузи изображение");
+            else say("Сначала добавь изображение");
         });
-        round(g, 245, 247, 229, 16, 8, col(0xFFFFFF, .22f));
-        text(g, "Только без своего фона", 359, 255, .85f);
-        button(245, 247, 229, 16, () -> {
+        round(g, 250, 247, 232, 18, 9, col(0xFFFFFF, .22f));
+        text(g, "Только без своего фона", 366, 256, .85f);
+        button(250, 247, 232, 18, () -> {
             if (GuiSkins.applyToAll(id, true)) say("Фон добавлен в пустые интерфейсы");
-            else say("Сначала загрузи изображение");
+            else say("Сначала добавь изображение");
+        });
+    }
+
+    /** Opens the system image picker; the selected screen id is captured before the dialog opens. */
+    private void chooseGuiImage(String id) {
+        EventQueue.invokeLater(() -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle("Выбери изображение для интерфейса: " + GuiSkins.LABELS[guiIndex]);
+            chooser.setFileFilter(new FileNameExtensionFilter("Изображения PNG и JPG", "png", "jpg", "jpeg"));
+            chooser.setAcceptAllFileFilterUsed(false);
+            if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return;
+            Path selected = chooser.getSelectedFile().toPath();
+            minecraft.execute(() -> {
+                try {
+                    String name = selected.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (!name.matches(".*\\.(png|jpg|jpeg)$")) { say("Нужен файл PNG или JPG"); return; }
+                    Files.createDirectories(ItemLook.dir());
+                    Files.copy(selected, GuiSkins.path(id), StandardCopyOption.REPLACE_EXISTING);
+                    GuiSkins.reload(id);
+                    ItemLook.dirty = true;
+                    say("Фото добавлено: " + GuiSkins.LABELS[Arrays.asList(GuiSkins.IDS).indexOf(id)]);
+                } catch (IOException ex) { say("Не получилось прочитать файл"); }
+            });
         });
     }
 
