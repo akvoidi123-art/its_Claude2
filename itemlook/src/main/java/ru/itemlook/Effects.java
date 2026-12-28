@@ -63,10 +63,10 @@ public final class Effects {
     int targetW=Math.min(220,sw/3),targetH=Math.min(150,sh/3);
     int w=Math.max(1,(int)(targetW*eased)),h=Math.max(1,(int)(targetH*eased));
     int imageAlpha=(int)(alpha*0.67f);
-    g.blit(RenderPipelines.GUI_TEXTURED,DEATH_ID,cx-w/2,cy-targetH/2-h/2,0f,0f,w,h,t.getPixels().getWidth(),t.getPixels().getHeight(),t.getPixels().getWidth(),t.getPixels().getHeight(),(imageAlpha<<24)|0xFFFFFF);
+    g.blit(RenderPipelines.GUI_TEXTURED,DEATH_ID,cx-w/2,cy-h/2,0f,0f,w,h,t.getPixels().getWidth(),t.getPixels().getHeight(),t.getPixels().getWidth(),t.getPixels().getHeight(),(imageAlpha<<24)|0xFFFFFF);
    }
   }
-  int textY=cy+Math.min(90,mc.font.lineHeight+8);
+  int textY=cy-mc.font.lineHeight/2;
   g.drawString(mc.font,deathLine,cx-mc.font.width(deathLine)/2,textY,(alpha<<24)|0xFFFFFF);
  }
 }
