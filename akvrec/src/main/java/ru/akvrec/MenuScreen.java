@@ -16,7 +16,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 public class MenuScreen extends Screen {
-    private static final int W = 300, H = 270, ROW = 54;
+    private static final int W = 300, H = 288, ROW = 54;
     private record Hit(int x, int y, int w, int h, Runnable run) { }
     private record Tex(Identifier id, int w, int h) { }
 
@@ -142,16 +142,19 @@ public class MenuScreen extends Screen {
         }
         g.fill(10, 96, W - 10, 98, Ui.argb(0xFFFFFF, 0.6f));
 
-        int max = Math.max(0, files.size() * ROW - (H - 108));
+        Ui.rr(g, 10, 101, W - 20, 17, 8, soft());
+        Ui.center(g, Rec.space(), W / 2, 106, Ui.WHITE);
+
+        int max = Math.max(0, files.size() * ROW - (H - 130));
         scroll = Math.max(0, Math.min(scroll, max));
-        if (files.isEmpty()) Ui.center(g, "Записей пока нет", W / 2, 170, Ui.WHITE);
-        g.enableScissor(8, 102, W - 8, H - 6);
+        if (files.isEmpty()) Ui.center(g, "Записей пока нет", W / 2, 190, Ui.WHITE);
+        g.enableScissor(8, 122, W - 8, H - 6);
         for (int i = 0; i < files.size(); i++) {
-            int y = 104 + i * ROW - scroll;
-            if (y + ROW < 102 || y > H) continue;
+            int y = 124 + i * ROW - scroll;
+            if (y + ROW < 122 || y > H) continue;
             Path f = files.get(i);
             boolean video = f.toString().endsWith(".mp4");
-            if (my >= 102 && my < H - 6) button(g, 10, y, W - 20, ROW - 6, soft(), () -> minecraft.setScreen(new ViewScreen(this, f)));
+            if (my >= 122 && my < H - 6) button(g, 10, y, W - 20, ROW - 6, soft(), () -> minecraft.setScreen(new ViewScreen(this, f)));
             else Ui.rr(g, 10, y, W - 20, ROW - 6, 8, soft());
             Ui.rr(g, 14, y + 3, 74, 42, 4, 0xFF101828);
             Tex t = texture(sibling(f, ".thumb.png"));
@@ -192,10 +195,10 @@ public class MenuScreen extends Screen {
         size(g, 199, "Размер меню", Config.menuScale, v -> Config.menuScale = v);
         size(g, 215, "Размер мини-меню", Config.miniScale, v -> Config.miniScale = v);
         option(g, 231, "Позиция мини-меню", "Передвинуть", () -> moving = true);
-        button(g, 16, 248, 110, 17, soft(), () -> Util.getPlatform().openPath(Config.videos()));
-        Ui.center(g, "Открыть папку", 71, 253, Ui.WHITE);
-        button(g, 180, 248, 104, 17, soft(), () -> settings = false);
-        Ui.center(g, "Назад", 232, 253, Ui.WHITE);
+        button(g, 16, 266, 110, 17, soft(), () -> Util.getPlatform().openPath(Config.videos()));
+        Ui.center(g, "Открыть папку", 71, 271, Ui.WHITE);
+        button(g, 180, 266, 104, 17, soft(), () -> settings = false);
+        Ui.center(g, "Назад", 232, 271, Ui.WHITE);
     }
 
     private void option(GuiGraphics g, int y, String label, String value, Runnable run) {

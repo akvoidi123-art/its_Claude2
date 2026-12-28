@@ -27,6 +27,10 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> AkvRec.action(2));          // starts
             pause(ctx, 5000);
             ctx.takeScreenshot("recording");
+            ctx.runOnClient(mc -> mc.setScreen(new MenuScreen()));
+            pause(ctx, 2000);
+            ctx.takeScreenshot("recording_menu");
+            ctx.runOnClient(mc -> mc.setScreen(null));
             ctx.runOnClient(mc -> AkvRec.action(2));          // stops
             pause(ctx, 15000);
             ctx.runOnClient(mc -> {

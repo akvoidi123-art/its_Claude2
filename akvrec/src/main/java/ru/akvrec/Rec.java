@@ -42,6 +42,36 @@ public final class Rec {
     private static final long MIN_FREE = 3L << 30;
 
     static boolean on() { return on; }
+
+    private static long free, freeChecked, taken, takenChecked;
+    private static volatile Path video, audio;
+
+    private static String size(double bytes) {
+        return bytes < 1e9 ? Math.round(bytes / 1e6) + " МБ" : String.format(java.util.Locale.forLanguageTag("ru"), "%.1f ГБ", bytes / 1e9);
+    }
+
+    /** the line in the menu: how much space a recording takes (render thread) */
+    static String space() {
+        long now = System.currentTimeMillis();
+        if (now - freeChecked > 1000) {
+            freeChecked = now;
+            free = Config.videos().toFile().getUsableSpace();
+        }
+        if (on) {
+            if (now - takenChecked > 1000 && video != null) {
+                takenChecked = now;
+                taken = video.toFile().length() + audio.toFile().length();
+            }
+            return "Занято " + size(taken) + ", свободно " + size(free);
+        }
+        var target = Minecraft.getInstance().getMainRenderTarget();
+        int th = Config.res > 0 ? Math.min(Config.res, target.height) : target.height;
+        double pixels = (double) target.width * th / Math.max(1, target.height) * th * Config.fps * 60;
+        // bytes per pixel, measured on a test clip: light file about 0.86, finished mp4 about 0.2
+        double minute = pixels * (Config.later ? 0.86 : 0.2) + 192_000 * 60;
+        long minutes = (long) (Math.max(0, free - (Config.later ? MIN_FREE : 0)) / minute);
+        return "≈" + size(minute) + "/мин, хватит на ≈" + (minutes > 600 ? "600+" : "" + minutes) + " мин";
+    }
     static int seconds() { return on ? (int) ((System.nanoTime() - started) / 1_000_000_000L) : 0; }
     private static String stamp() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS")); }
 
@@ -154,6 +184,10 @@ public final class Rec {
     private static void record() {
         String name = stamp();
         Path video = Config.videos().resolve(name + ".video.mkv"), audio = Config.videos().resolve(name + ".pcm");
+        Rec.video = video;
+        Rec.audio = audio;
+        takenChecked = 0;
+        taken = 0;
         Path out = Config.videos().resolve(name + ".mp4");
         int fps = Config.fps;
         boolean later = Config.later;
