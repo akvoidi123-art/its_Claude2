@@ -316,18 +316,19 @@ public class Menu extends Screen {
         int[] defs = {58, 100, 0, 0};
         int[] mins = {10, 50, -40, -40}, maxs = {100, 150, 40, 40};
         for (int i = 0; i < keys.length; i++) {
+            final int n = i;
             int y = 101 + i * 29;
             int value = ItemLook.get("gui." + keys[i] + "." + id, defs[i]);
             text(g, names[i], 278, y, .9f);
             text(g, i == 0 ? value + "%" : i == 1 ? value + "%" : (value > 0 ? "+" : "") + value, 422, y, .9f);
             round(g, 442, y - 10, 17, 17, 8, col(0xFFFFFF, .18f));
             text(g, "−", 450, y - 1, 1);
-            button(442, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[i] + "." + id,
-                    Math.max(mins[i], ItemLook.get("gui." + keys[i] + "." + id, defs[i]) - (i == 0 ? 5 : 5))));
+            button(442, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[n] + "." + id,
+                    Math.max(mins[n], ItemLook.get("gui." + keys[n] + "." + id, defs[n]) - 5));
             round(g, 462, y - 10, 17, 17, 8, col(0xFFFFFF, .18f));
             text(g, "+", 470, y - 1, 1);
-            button(462, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[i] + "." + id,
-                    Math.min(maxs[i], ItemLook.get("gui." + keys[i] + "." + id, defs[i]) + 5)));
+            button(462, y - 10, 17, 17, () -> ItemLook.set("gui." + keys[n] + "." + id,
+                    Math.min(maxs[n], ItemLook.get("gui." + keys[n] + "." + id, defs[n]) + 5)));
         }
         round(g, 18, 226, 464, 42, 12, col(0xFFFFFF, .13f));
         text(g, GuiSkins.hasImage(id) ? "Фон установлен · перетащи другой, чтобы заменить" : "Фон не установлен · перетащи сюда изображение",
