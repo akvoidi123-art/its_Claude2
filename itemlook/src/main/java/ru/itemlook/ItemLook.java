@@ -35,7 +35,7 @@ public class ItemLook implements ClientModInitializer {
     static final int[] PLAYED = new int[CATS.length];
     private static SimpleSoundInstance killSound;
     static final Properties CFG = new Properties();
-    static boolean dirty, applyNow, crash;
+    static boolean dirty, applyNow;
     private boolean eating;
 
     static Path dir() { return Minecraft.getInstance().gameDirectory.toPath().resolve("config/itemlook"); }
@@ -69,8 +69,7 @@ public class ItemLook implements ClientModInitializer {
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (crash) throw new RuntimeException("Item Look: самоуничтожение сработало!");
-            while (key.consumeClick()) mc.setScreen(new Menu());
+            while (key.consumeClick()) mc.setScreen(new VisualsMenu());
             if (applyNow && mc.getOverlay() == null) { applyNow = false; apply(); }
             var p = mc.player;
             if (p == null) return;
