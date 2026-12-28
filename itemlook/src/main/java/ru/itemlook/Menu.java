@@ -156,6 +156,7 @@ public class Menu extends Screen {
         if (settings) settings(g);
         else if (tab == 3) sounds(g);
         else if (tab == 4) effects(g);
+        else if (tab == 5) guiSkins(g);
         else cards(g, lx, ly, dt);
         g.pose().popMatrix();
         g.disableScissor();
