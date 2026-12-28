@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import ru.itemlook.mixin.ContainerScreenAccessor;
 
+/** Blends user artwork into the vanilla container background before slots and widgets render. */
 public final class GuiSkins {
     public static final String[] IDS = {"inventory","crafting","chest","furnace","blast_furnace","smoker","anvil","smithing","enchanting","brewing","hopper","dispenser","beacon","villager","horse","shulker","cartography","grindstone","loom","stonecutter","crafter"};
     public static final String[] LABELS = {"Инвентарь","Верстак","Сундук","Печь","Плавильная печь","Коптильня","Наковальня","Кузнечный стол","Чары","Зельеварка","Воронка","Раздатчик","Маяк","Торговля","Лошадь","Шалкер","Картографический стол","Точило","Ткацкий станок","Камнерез","Автокрафтер"};
