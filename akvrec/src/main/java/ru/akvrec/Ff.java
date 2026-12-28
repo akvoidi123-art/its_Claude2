@@ -69,7 +69,8 @@ final class Ff {
     static boolean run(List<String> cmd) {
         try {
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-            if (!p.waitFor(10, TimeUnit.MINUTES)) { p.destroyForcibly(); return false; }
+            lowerPriority(p);
+            if (!p.waitFor(6, TimeUnit.HOURS)) { p.destroyForcibly(); return false; }
             return p.exitValue() == 0;
         } catch (IOException | InterruptedException e) { return false; }
     }

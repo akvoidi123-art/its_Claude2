@@ -127,7 +127,7 @@ public class MenuScreen extends Screen {
         Ui.icon(g, 3, 13, 11, 16);
         button(g, W - 32, 9, 22, 20, soft(), () -> closing = System.currentTimeMillis());
         Ui.icon(g, 4, W - 29, 11, 16);
-        Ui.center(g, Rec.on() ? "Идёт запись " + Ui.time(Rec.seconds()) : "Запись выключена", W / 2, 15, Ui.WHITE);
+        Ui.center(g, Rec.on() ? "Идёт запись " + Ui.time(Rec.seconds()) : Rec.compressing() ? "Сжимаю видео..." : "Запись выключена", W / 2, 15, Ui.WHITE);
 
         String[] labels = {Config.mic ? "Микрофон вкл" : "Микрофон выкл", "Скриншот", Rec.on() ? "Стоп" : "Запись"};
         for (int i = 0; i < 3; i++) {
@@ -184,13 +184,14 @@ public class MenuScreen extends Screen {
             Ui.center(g, waiting == i ? "Нажми клавишу..." : Ui.key(Config.keys[i]), 232, y + 4, Ui.WHITE);
         }
         option(g, 119, "Кадров в секунду", "" + Config.fps, () -> Config.fps = Config.fps == 60 ? 30 : Config.fps == 30 ? 20 : 60);
-        option(g, 137, "Качество видео", Config.res == 0 ? "Как окно" : Config.res + "p",
+        option(g, 135, "Качество видео", Config.res == 0 ? "Как окно" : Config.res + "p",
                 () -> Config.res = Config.res == 1080 ? 720 : Config.res == 720 ? 480 : Config.res == 480 ? 0 : 1080);
-        option(g, 155, "Кодировать на", Config.cpu ? "Процессоре" : "Авто", () -> Config.cpu = !Config.cpu);
-        option(g, 173, "Мини-меню в углу", Config.mini ? "Вкл" : "Выкл", () -> Config.mini = !Config.mini);
-        size(g, 191, "Размер меню", Config.menuScale, v -> Config.menuScale = v);
-        size(g, 209, "Размер мини-меню", Config.miniScale, v -> Config.miniScale = v);
-        option(g, 227, "Позиция мини-меню", "Передвинуть", () -> moving = true);
+        option(g, 151, "Кодировать на", Config.cpu ? "Процессоре" : "Авто", () -> Config.cpu = !Config.cpu);
+        option(g, 167, "Сжимать видео", Config.later ? "После записи" : "Сразу", () -> Config.later = !Config.later);
+        option(g, 183, "Мини-меню в углу", Config.mini ? "Вкл" : "Выкл", () -> Config.mini = !Config.mini);
+        size(g, 199, "Размер меню", Config.menuScale, v -> Config.menuScale = v);
+        size(g, 215, "Размер мини-меню", Config.miniScale, v -> Config.miniScale = v);
+        option(g, 231, "Позиция мини-меню", "Передвинуть", () -> moving = true);
         button(g, 16, 248, 110, 17, soft(), () -> Util.getPlatform().openPath(Config.videos()));
         Ui.center(g, "Открыть папку", 71, 253, Ui.WHITE);
         button(g, 180, 248, 104, 17, soft(), () -> settings = false);
@@ -199,7 +200,7 @@ public class MenuScreen extends Screen {
 
     private void option(GuiGraphics g, int y, String label, String value, Runnable run) {
         Ui.text(g, label, 16, y + 4, Ui.WHITE);
-        button(g, 180, y, 104, 16, soft(), () -> { run.run(); Config.save(); });
+        button(g, 180, y, 104, 15, soft(), () -> { run.run(); Config.save(); });
         Ui.center(g, value, 232, y + 4, Ui.WHITE);
     }
 

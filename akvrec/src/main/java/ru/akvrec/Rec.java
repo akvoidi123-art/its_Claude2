@@ -37,6 +37,9 @@ public final class Rec {
     private static long started, nextGrab;
     private static Thread worker;
     static int shotDelay;
+    private static volatile boolean compressing;
+    static boolean compressing() { return compressing; }
+    private static final long MIN_FREE = 3L << 30;
 
     static boolean on() { return on; }
     static int seconds() { return on ? (int) ((System.nanoTime() - started) / 1_000_000_000L) : 0; }
@@ -127,6 +130,10 @@ public final class Rec {
         h = th & ~1;
         w = (int) ((long) target.width * th / Math.max(1, target.height)) & ~1;
         if (w < 2 || h < 2) return;
+        if (Config.later && Config.videos().toFile().getUsableSpace() < MIN_FREE) {
+            AkvRec.toast("Меньше 3 ГБ свободно. Освободите место или выберите сжатие сразу");
+            return;
+        }
         latest = null;
         pool = new byte[4][w * h * 4];
         copyNanos = 0;
@@ -149,22 +156,30 @@ public final class Rec {
         Path video = Config.videos().resolve(name + ".video.mkv"), audio = Config.videos().resolve(name + ".pcm");
         Path out = Config.videos().resolve(name + ".mp4");
         int fps = Config.fps;
-        String codec = Ff.encoder();
+        boolean later = Config.later;
+        String codec = later ? "utvideo" : Ff.encoder();
         Thread sound = new Thread(() -> audio(audio), "akvrec-audio");
         try {
-            String quality = codec.equals("libx264") ? "-preset ultrafast -crf 21 -threads " + Math.max(2, Runtime.getRuntime().availableProcessors() / 2) : "-b:v 16M -maxrate 24M -bufsize 32M";
+            String quality = later ? "" : codec.equals("libx264") ? "-preset ultrafast -crf 21 -threads " + Math.max(2, Runtime.getRuntime().availableProcessors() / 2) : "-b:v 16M -maxrate 24M -bufsize 32M";
             var cmd = new java.util.ArrayList<>(List.of(Ff.path(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
                     "-s", w + "x" + h, "-r", "" + fps, "-i", "-", "-c:v", codec));
-            cmd.addAll(List.of(quality.split(" ")));
+            if (!quality.isEmpty()) cmd.addAll(List.of(quality.split(" ")));
             cmd.addAll(List.of("-vf", "vflip", "-pix_fmt", "yuv420p", video.toString()));
             Process p = new ProcessBuilder(cmd).redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(Config.dir().resolve("ffmpeg.log").toFile()).start();
             Ff.lowerPriority(p);                     // the game goes first
             sound.setDaemon(true);
             sound.start();
-            long written = 0;
+            long written = 0, checked = 0;
             try (OutputStream os = p.getOutputStream()) {
                 while (on) {
+                    if (later && System.nanoTime() - checked > 1_000_000_000L) {
+                        checked = System.nanoTime();
+                        if (Config.videos().toFile().getUsableSpace() < MIN_FREE) {
+                            on = false;
+                            AkvRec.toast("Мало места на диске, запись остановлена");
+                        }
+                    }
                     byte[] frame = latest;
                     long due = (System.nanoTime() - started) * fps / 1_000_000_000L;
                     if (frame == null || written >= due) { Thread.sleep(2); continue; }
@@ -174,9 +189,16 @@ public final class Rec {
             }
             if (p.waitFor() != 0) throw new IOException("ffmpeg: ошибка кодирования");
             sound.join();
-            boolean ok = Ff.run(List.of(Ff.path(), "-y", "-i", video.toString(), "-f", "s16le", "-ar", "48000", "-ac", "2",
-                    "-i", audio.toString(), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out.toString()));
-            if (!ok) throw new IOException("не получилось соединить звук и видео");
+            compressing = later;
+            if (later) AkvRec.toast("Сжимаю видео, не закрывайте игру");
+            // written under another name so the list does not show a half-made video
+            Path part = Config.videos().resolve(name + ".mp4.part");
+            var join = new java.util.ArrayList<>(List.of(Ff.path(), "-y", "-i", video.toString(), "-f", "s16le", "-ar", "48000", "-ac", "2",
+                    "-i", audio.toString()));
+            join.addAll(List.of((later ? "-c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p" : "-c:v copy").split(" ")));
+            join.addAll(List.of("-c:a", "aac", "-b:a", "192k", "-shortest", "-f", "mp4", part.toString()));
+            if (!Ff.run(join)) throw new IOException("не получилось соединить звук и видео");
+            Files.move(part, out, StandardCopyOption.REPLACE_EXISTING);
             Files.writeString(Config.videos().resolve(name + ".len"), "" + written / fps);
             Ff.run(List.of(Ff.path(), "-y", "-i", out.toString(), "-frames:v", "1", "-vf", "scale=320:-2",
                     Config.videos().resolve(name + ".thumb").toString().concat(".png")));
@@ -184,7 +206,7 @@ public final class Rec {
             Files.deleteIfExists(audio);
             AkvRec.toast("Запись сохранена");
         } catch (Exception e) {
-            boolean retry = on || e.getMessage() != null && e.getMessage().startsWith("ffmpeg");
+            boolean retry = !later && on || !later && e.getMessage() != null && e.getMessage().startsWith("ffmpeg");
             on = false;
             AkvRec.LOG.error("record", e);
             if (retry && !codec.equals("libx264")) {
@@ -202,7 +224,7 @@ public final class Rec {
                 return;
             }
             AkvRec.toast("Ошибка записи, смотри latest.log и config/akvrec/ffmpeg.log");
-        }
+        } finally { compressing = false; }
     }
 
     /** mixes game sound and microphone, paced by the same clock as the video */
