@@ -35,7 +35,7 @@ public class Menu extends Screen {
     private DynamicTexture glass;
     private static final Identifier GLASS = Identifier.fromNamespaceAndPath("itemlook", "gen/glass");
 
-    public Menu() { super(Component.literal("Item Look")); }
+    public Menu() { super(Component.literal("Plushki Visuals")); }
 
     /** used by the game test to show a given page */
     void show(int tab, int sub, int bowSub) { this.tab = tab; this.sub = sub; this.bowSub = bowSub; settings = false; }
@@ -134,7 +134,7 @@ public class Menu extends Screen {
             float t = since(pressedAt);
             ox += (float) Math.sin(t * 70) * 8;
             oy += (float) Math.cos(t * 55) * 8;
-            if (t > .9f) ItemLook.crash = true;
+            if (t > 1.05f) minecraft.setScreen(null);
         }
         int lx = (int) ((mx - ox) / scale), ly = (int) ((my - oy) / scale);
         g.pose().pushMatrix();
@@ -174,7 +174,18 @@ public class Menu extends Screen {
             round(g, W / 2 - 130, H - 34, 260, 20, 10, col(0x0F1626, .85f));
             text(g, toast, W / 2, H - 24, 1);
         }
-        if (pressedAt != 0) g.fill(0, 0, W, H, col(0xFF1E1E, Math.min(.65f, since(pressedAt))));
+        if (pressedAt != 0) {
+            float burst = since(pressedAt);
+            g.fill(0, 0, W, H, col(0xFF1E1E, Math.min(.45f, burst * .5f)));
+            for (int i = 0; i < 24; i++) {
+                double angle = i * 2.399;
+                float distance = burst * (24 + (i % 5) * 7);
+                int px = (int) (W / 2.0 + Math.cos(angle) * distance);
+                int py = (int) (H / 2.0 + Math.sin(angle) * distance);
+                int size = Math.max(1, 4 - (int) (burst * 4));
+                g.fill(px, py, px + size, py + size, col(i % 3 == 0 ? 0xFF526D : 0xB45AFF, Math.max(0, 1 - burst)));
+            }
+        }
         g.pose().popMatrix();
     }
 
