@@ -35,7 +35,8 @@ public final class Effects {
 
  static void tick(Minecraft mc){
   var p=mc.player;
-  if(p==null||mc.level==null){resetHealth();resetDeath();return;}
+  if(p==null){resetHealth();return;}
+  if(mc.level==null){resetHealth();resetDeath();return;}
 
   long now=System.currentTimeMillis();
   boolean deathScreen=mc.screen instanceof DeathScreen;
