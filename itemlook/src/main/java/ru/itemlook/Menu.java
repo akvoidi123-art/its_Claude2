@@ -227,6 +227,9 @@ public class Menu extends Screen {
             round(g, 190, 246, 120, 18, 9, col(0xFFFFFF, .3f));
             text(g, label, 250, 255, 1);
             button(190, 246, 120, 18, () -> { ItemLook.set("shape." + tab, 1 - shape); rebuild(tab, 3); });
+            round(g, 320, 246, 162, 18, 9, col(0x8FD0FF, .38f));
+            text(g, "Выбрать фото из папки", 401, 255, .82f);
+            button(320, 246, 162, 18, () -> chooseItemImage(tab));
         }
     }
 
@@ -377,8 +380,8 @@ public class Menu extends Screen {
     /** Opens the system image picker; the selected screen id is captured before the dialog opens. */
     private void chooseGuiImage(String id) {
         EventQueue.invokeLater(() -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle("Выбери изображение для интерфейса: " + GuiSkins.LABELS[guiIndex]);
+            JFileChooser chooser = new JFileChooser(ImageLibrary.folder("gui").toFile());
+            chooser.setDialogTitle("Выбери изображение для интерфейса: " + GuiSkins.LABELS[Arrays.asList(GuiSkins.IDS).indexOf(id)]);
             chooser.setFileFilter(new FileNameExtensionFilter("Изображения PNG и JPG", "png", "jpg", "jpeg"));
             chooser.setAcceptAllFileFilterUsed(false);
             if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return;
@@ -387,11 +390,35 @@ public class Menu extends Screen {
                 try {
                     String name = selected.getFileName().toString().toLowerCase(Locale.ROOT);
                     if (!name.matches(".*\\.(png|jpg|jpeg)$")) { say("Нужен файл PNG или JPG"); return; }
-                    Files.createDirectories(ItemLook.dir());
+                    ImageLibrary.importImage(selected, "gui");
                     Files.copy(selected, GuiSkins.path(id), StandardCopyOption.REPLACE_EXISTING);
                     GuiSkins.reload(id);
                     ItemLook.dirty = true;
                     say("Фото добавлено: " + GuiSkins.LABELS[Arrays.asList(GuiSkins.IDS).indexOf(id)]);
+                } catch (IOException ex) { say("Не получилось прочитать файл"); }
+            });
+        });
+    }
+
+    private void chooseItemImage(int cat) {
+        String category = cat == 0 ? "swords" : "totems";
+        EventQueue.invokeLater(() -> {
+            JFileChooser chooser = new JFileChooser(ImageLibrary.folder(category).toFile());
+            chooser.setDialogTitle(cat == 0 ? "Выбери изображение для меча" : "Выбери изображение для тотема");
+            chooser.setFileFilter(new FileNameExtensionFilter("Изображения PNG, JPG и GIF", "png", "jpg", "jpeg", "gif"));
+            chooser.setAcceptAllFileFilterUsed(false);
+            if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return;
+            Path selected = chooser.getSelectedFile().toPath();
+            minecraft.execute(() -> {
+                try {
+                    String name = selected.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (!name.matches(".*\\.(png|jpg|jpeg|gif)$")) { say("Нужен PNG, JPG или GIF"); return; }
+                    ImageLibrary.importImage(selected, category);
+                    Files.copy(selected, ItemLook.custom(cat), StandardCopyOption.REPLACE_EXISTING);
+                    ItemLook.set("look." + cat, 3);
+                    rebuild(cat, 3);
+                    ItemLook.dirty = true;
+                    say(cat == 0 ? "Фото меча выбрано" : "Фото тотема выбрано");
                 } catch (IOException ex) { say("Не получилось прочитать файл"); }
             });
         });
@@ -495,10 +522,12 @@ public class Menu extends Screen {
                 ItemLook.set("snd." + soundCat(), 2);
             } else if (tab == 5) {
                 if (!name.matches(".*\\.(png|jpg|jpeg)$")) { say("Для фона GUI нужен PNG или JPG"); return; }
+                ImageLibrary.importImage(f, "gui");
                 Files.copy(f, GuiSkins.path(GuiSkins.IDS[guiIndex]), StandardCopyOption.REPLACE_EXISTING);
                 GuiSkins.reload(GuiSkins.IDS[guiIndex]);
             } else {
                 if (!name.matches(".*\\.(png|jpg|jpeg|gif)$")) { say("Нужен PNG, JPG или GIF"); return; }
+                ImageLibrary.importImage(f, tab == 0 ? "swords" : "totems");
                 Files.copy(f, ItemLook.custom(tab), StandardCopyOption.REPLACE_EXISTING);
                 ItemLook.set("look." + tab, 3);
                 rebuild(tab, 3);
