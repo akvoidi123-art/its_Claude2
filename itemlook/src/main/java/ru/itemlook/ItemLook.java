@@ -44,6 +44,14 @@ public class ItemLook implements ClientModInitializer {
         try { return Integer.parseInt(CFG.getProperty(k, "" + def)); } catch (NumberFormatException e) { return def; }
     }
     static void set(String k, int v) { if (get(k, Integer.MIN_VALUE) != v) { CFG.setProperty(k, "" + v); dirty = true; } }
+    /** Persist an editor choice immediately so closing the screen or the game cannot lose it. */
+    static void setPersistent(String k, int v) {
+        set(k, v);
+        if (dirty) {
+            save();
+            dirty = false;
+        }
+    }
     static void save() {
         try {
             Files.createDirectories(dir());
