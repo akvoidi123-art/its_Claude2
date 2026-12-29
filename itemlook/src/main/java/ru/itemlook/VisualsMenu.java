@@ -69,9 +69,9 @@ public final class VisualsMenu extends Screen {
             g.fill(x, y, x + w, y + h, alpha(0x100C20, .92f));
             g.fill(x, y, x + w, y + 1, alpha(edge, .95f));
             g.fill(x, y + h - 1, x + w, y + h, alpha(edge, .75f));
-            g.fill(x, y, x + 1, y + h, alpha(0xFF4ACB, .75f));
+            g.fill(x, y, x + 1, y + h, alpha(accent(), .75f));
             g.fill(x + w - 1, y, x + w, y + h, alpha(0x42E9FF, .75f));
-            if (((x + y) / 7) % 2 == 0) g.fill(x + 5, y + 2, x + Math.min(w - 5, w / 3), y + 3, alpha(0xFF4ACB, .8f));
+            if (((x + y) / 7) % 2 == 0) g.fill(x + 5, y + 2, x + Math.min(w - 5, w / 3), y + 3, alpha(accent(), .8f));
             g.fill(x + 4, y + h - 4, x + Math.min(w - 4, 18), y + h - 3, alpha(0x42E9FF, .9f));
         } else {
             g.fill(x, y, x + w, y + h, alpha(fill, .58f));
@@ -89,7 +89,7 @@ public final class VisualsMenu extends Screen {
         int x = cx - font.width(value) / 2;
         int y = cy - font.lineHeight / 2;
         if (style == 1) {
-            g.drawString(font, value, x - 1, y, alpha(0xFF4ACB, a * .55f));
+            g.drawString(font, value, x - 1, y, alpha(accent(), a * .55f));
             g.drawString(font, value, x + 1, y, alpha(0x42E9FF, a * .55f));
         }
         g.drawString(font, value, x, y, alpha(color, a));
