@@ -56,6 +56,10 @@ public final class ItemEditorScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
+    @Override public void removed() {
+        ItemLook.save();
+        ItemLook.applyNow = true;
+    }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
 
     @Override
