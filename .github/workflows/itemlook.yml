@@ -38,3 +38,5 @@ jobs:
           gh release upload itemlook-latest /tmp/itemlook-latest.jar --clobber
 
 # Rebuild after connecting Liquid Glass menu textures.
+
+# Trigger build after Minecraft Identifier API fix.
