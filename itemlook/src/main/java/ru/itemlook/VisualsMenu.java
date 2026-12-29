@@ -17,6 +17,17 @@ public final class VisualsMenu extends Screen {
     private static final int CANVAS_H = 440;
     private static final int[] COLORS = {0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70};
     private static final String[] STYLES = {"Версия 1.5.0", "Glitch", "Liquid Glass"};
+    private static final String[] HOME_BUTTONS = {"Открыть меню", "Настройки", "О моде", "Закрыть"};
+    private static final String[] SPEEDS = {"Медленно", "Обычно", "Быстро"};
+    private static final String[] INTENSITIES = {"Слабая", "Обычная", "Насыщенная"};
+    private static final String[] HISTORY = {
+        "1.3.0 — добавлены стили оформления GUI",
+        "1.3.1 — исправления интерфейса и поведения",
+        "1.3.2 — добавлен выбор изображений GUI",
+        "1.4.0 — создана библиотека пользовательских изображений",
+        "1.5.0 — расширены настройки предметов, звуков и эффектов",
+        "1.6.0 — начат переход к Plushki Visuals"
+    };
     private record Hit(int x, int y, int w, int h, Runnable action) { }
 
     private final List<Hit> hits = new ArrayList<>();
@@ -149,15 +160,14 @@ public final class VisualsMenu extends Screen {
             label(g, "Plushki", center, titleY, a, 1);
             label(g, "Visuals", center, titleY + 27, 0xFFFFFF, 1);
             label(g, "v1.6.0", center, titleY + 51, 0xD9C6FF, .95f);
-            String[] names = {"Открыть меню", "Настройки", "О моде", "Закрыть"};
             int y0 = 204;
-            for (int i = 0; i < names.length; i++) {
+            for (int i = 0; i < HOME_BUTTONS.length; i++) {
                 final int n = i;
-                float appear = animations ? Math.max(0, Math.min(1, (elapsed(opened) * speedFactor() - .35f - i * .13f) / .32f)) : 1;
+                float appear = animations ? Math.max(0, Math.min(1, (elapsed(opened) * speedFactor() - 1.15f - i * .13f) / .32f)) : 1;
                 if (appear <= 0) continue;
                 int y = y0 + i * 47 + (int) ((1 - appear) * 13);
                 int w = 270, x = center - w / 2;
-                button(g, names[i], x, y, w, 36, a, i == 3, () -> {
+                button(g, HOME_BUTTONS[i], x, y, w, 36, a, i == 3, () -> {
                     if (n == 0) minecraft.setScreen(new ItemEditorScreen());
                     else if (n == 1) changePage("settings");
                     else if (n == 2) changePage("about");
@@ -168,48 +178,38 @@ public final class VisualsMenu extends Screen {
             label(g, page.equals("settings") ? "Настройки" : "Развитие Plushki", center, (int) (66 + bob), a, 1);
             if (page.equals("settings")) {
                 int left = center - 174;
-                label(g, "Стиль интерфейса", center, 112, 0xFFFFFF, 1);
+                label(g, "Стиль интерфейса", center, 103, 0xFFFFFF, 1);
                 for (int i = 0; i < 3; i++) {
                     final int n = i;
                     int x = left + i * 116;
-                    button(g, STYLES[i], x, 128, 108, 34, i == style ? a : 0x77718A, false, () -> { style = n; save("style", n); });
+                    button(g, STYLES[i], x, 119, 108, 34, i == style ? a : 0x77718A, false, () -> { style = n; save("style", n); });
                 }
-                label(g, "Цвет меню", center, 190, 0xFFFFFF, 1);
+                label(g, "Цвет меню", center, 169, 0xFFFFFF, 1);
                 for (int i = 0; i < COLORS.length; i++) {
                     int x = center - (COLORS.length * 30) / 2 + i * 30;
-                    g.fill(x, 207, x + 20, 227, alpha(COLORS[i], 1));
+                    g.fill(x, 186, x + 20, 206, alpha(COLORS[i], 1));
                     if (i == color) {
-                        g.fill(x - 3, 204, x + 23, 207, 0xFFFFFFFF);
-                        g.fill(x - 3, 227, x + 23, 230, 0xFFFFFFFF);
+                        g.fill(x - 3, 183, x + 23, 186, 0xFFFFFFFF);
+                        g.fill(x - 3, 206, x + 23, 209, 0xFFFFFFFF);
                     }
                     final int n = i;
-                    hit(x - 4, 201, 28, 32, () -> { color = n; save("color", n); });
+                    hit(x - 4, 180, 28, 32, () -> { color = n; save("color", n); });
                 }
-                label(g, "Скорость анимаций", center, 267, 0xFFFFFF, 1);
-                String[] speeds = {"Медленно", "Обычно", "Быстро"};
+                label(g, "Скорость анимаций", center, 235, 0xFFFFFF, 1);
                 for (int i = 0; i < 3; i++) {
                     final int n = i;
-                    button(g, speeds[i], left + i * 116, 283, 108, 32, i == speed ? a : 0x77718A, false, () -> { speed = n; save("speed", n); });
+                    button(g, SPEEDS[i], left + i * 116, 251, 108, 32, i == speed ? a : 0x77718A, false, () -> { speed = n; save("speed", n); });
                 }
-                label(g, "Интенсивность эффектов", center, 342, 0xFFFFFF, 1);
-                String[] levels = {"Слабая", "Обычная", "Насыщенная"};
+                label(g, "Интенсивность эффектов", center, 305, 0xFFFFFF, 1);
                 for (int i = 0; i < 3; i++) {
                     final int n = i;
-                    button(g, levels[i], left + i * 116, 358, 108, 32, i == intensity ? a : 0x77718A, false, () -> { intensity = n; save("intensity", n); });
+                    button(g, INTENSITIES[i], left + i * 116, 321, 108, 32, i == intensity ? a : 0x77718A, false, () -> { intensity = n; save("intensity", n); });
                 }
-                button(g, animations ? "Анимации: включены" : "Анимации: выключены", center - 125, 398, 250, 28, a, false, () -> { animations = !animations; save("animations", animations ? 1 : 0); });
+                button(g, animations ? "Анимации: включены" : "Анимации: выключены", center - 125, 365, 250, 28, a, false, () -> { animations = !animations; save("animations", animations ? 1 : 0); });
             } else {
-                String[] history = {
-                    "1.3.0 — добавлены стили оформления GUI",
-                    "1.3.1 — исправления интерфейса и поведения",
-                    "1.3.2 — добавлен выбор изображений GUI",
-                    "1.4.0 — создана библиотека пользовательских изображений",
-                    "1.5.0 — расширены настройки предметов, звуков и эффектов",
-                    "1.6.0 — начат переход к Plushki Visuals"
-                };
-                for (int i = 0; i < history.length; i++) label(g, history[i], center, 145 + i * 31, 0xFFFFFF, .95f);
+                for (int i = 0; i < HISTORY.length; i++) label(g, HISTORY[i], center, 145 + i * 31, 0xFFFFFF, .95f);
             }
-            button(g, "← Назад", center - 90, 398, 180, 30, a, false, () -> changePage("home"));
+            button(g, "← Назад", center - 90, 405, 180, 30, a, false, () -> changePage("home"));
         }
 
         // Two-stage emergency control. It performs a harmless visual shutdown only.
