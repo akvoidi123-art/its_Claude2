@@ -161,6 +161,10 @@ public final class ItemEditorScreen extends Screen {
             g.fill(626, thumbY, 632, thumbY + thumbH, color(accent, 230));
             centered(g, "Колёсико мыши — прокрутка", 320, 375, 0xFFB9B9C9);
         }
+        panel(g, 110, 375, 110, 27, false);
+        centered(g, "Звуки", 165, 388, 0xFFFFFFFF);
+        hit(110, 375, 110, 27, () -> minecraft.setScreen(new SoundEditorScreen()));
+
         panel(g, 235, 375, 170, 27, false);
         centered(g, "← Назад", 320, 388, 0xFFFFFFFF);
         hit(235, 375, 170, 27, () -> minecraft.setScreen(new VisualsMenu()));
