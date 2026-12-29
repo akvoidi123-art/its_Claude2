@@ -442,15 +442,18 @@ public class ItemLook implements ClientModInitializer {
         if (frames.isEmpty()) return null;
         BufferedImage vanillaMask = vanillaItemTexture(itemId);
         int width = vanillaMask.getWidth(), height = vanillaMask.getHeight();
-        BufferedImage source = scale(frames.get(0), Math.max(width, height), false);
-        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
-            int maskAlpha = vanillaMask.getRGB(x, y) >>> 24;
-            int pixel = source.getRGB(x, y);
-            int alpha = ((pixel >>> 24) * maskAlpha) / 255;
-            pixel = (pixel & 0x00FFFFFF) | (alpha << 24);
-            if (tint != 0xFFFFFF && alpha > 0) pixel = recolorPixel(pixel, tint);
-            out.setRGB(x, y, pixel);
+        int frameSize = Math.max(width, height);
+        BufferedImage out = new BufferedImage(width, height * frames.size(), BufferedImage.TYPE_INT_ARGB);
+        for (int frame = 0; frame < frames.size(); frame++) {
+            BufferedImage source = scale(frames.get(frame), frameSize, false);
+            for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                int maskAlpha = vanillaMask.getRGB(x, y) >>> 24;
+                int pixel = source.getRGB(x, y);
+                int alpha = ((pixel >>> 24) * maskAlpha) / 255;
+                pixel = (pixel & 0x00FFFFFF) | (alpha << 24);
+                if (tint != 0xFFFFFF && alpha > 0) pixel = recolorPixel(pixel, tint);
+                out.setRGB(x, frame * height + y, pixel);
+            }
         }
         return out;
     }
