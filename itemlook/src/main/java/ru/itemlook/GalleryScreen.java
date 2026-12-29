@@ -80,6 +80,9 @@ public final class GalleryScreen extends Screen {
             g.fill(x, y, x + w, y + h, 0xB52B3550);
             g.fill(x, y, x + w, y + 1, 0xCCFFFFFF);
             g.fill(x, y + h - 1, x + w, y + h, (180 << 24) | accent);
+            g.fill(x + 3, y + 3, x + w - 3, y + 5, 0x22FFFFFF);
+            g.fill(x + 3, y + 5, x + w - 3, y + Math.min(h - 3, 9), 0x0FFFFFFF);
+            g.fill(x + 1, y + 2, x + 2, y + h - 2, 0x44FFFFFF);
         }
         if (active) {
             int marker = style == 0 ? 0xFFFFFFFF : accent;
