@@ -170,6 +170,7 @@ public final class GalleryScreen extends Screen {
                 hit(x, y, 184, 132, () -> {
                     try {
                         ImageLibrary.assign(entry, file);
+                        ItemLook.applyNow = true;
                         minecraft.setScreen(parent);
                     } catch (IOException e) {
                         message = "Не удалось назначить изображение";
