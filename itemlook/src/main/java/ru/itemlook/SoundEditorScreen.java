@@ -109,9 +109,10 @@ public final class SoundEditorScreen extends Screen {
             panel(g, 475, y + 3, 86, 22, false);
             text(g, assigned ? "Выбрано" : "Выбрать", 489, y + 10, 0xFFFFFFFF);
             hit(475, y + 3, 86, 22, () -> {
-                ItemLook.setPersistent("sound.editor." + KEYS[selected], filename);
-                ItemLook.applyNow = true;
-                notice = "Файл назначен для: " + TITLES[selected] + " · ресурс-пак обновится";
+                boolean changed = ItemLook.setPersistentAndApply("sound.editor." + KEYS[selected], filename);
+                notice = changed
+                        ? "Файл назначен для: " + TITLES[selected] + " · ресурс-пак обновится"
+                        : "Этот файл уже выбран";
             });
         }
         g.disableScissor();
