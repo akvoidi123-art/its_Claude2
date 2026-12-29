@@ -75,6 +75,7 @@ public final class GalleryScreen extends Screen {
             g.fill(x, y, x + w, y + h, 0xE5101424);
             g.fill(x, y, x + w, y + 1, 0xFFFF4FCB);
             g.fill(x + w - 1, y, x + w, y + h, 0xFF42E9FF);
+            g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, (0xB0 << 24) | accent);
         } else {
             g.fill(x, y, x + w, y + h, 0xB52B3550);
             g.fill(x, y, x + w, y + 1, 0xCCFFFFFF);
