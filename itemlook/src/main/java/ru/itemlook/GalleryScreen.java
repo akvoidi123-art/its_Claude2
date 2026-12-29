@@ -204,6 +204,19 @@ public final class GalleryScreen extends Screen {
     }
 
     @Override
+    public void onFilesDrop(List<Path> files) {
+        int added = 0;
+        for (Path file : files) {
+            try {
+                ImageLibrary.importImage(file);
+                added++;
+            } catch (IOException ignored) { }
+        }
+        refresh();
+        message = added == 0 ? "Не найдено подходящих изображений" : "Добавлено файлов: " + added;
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() != 0) return super.mouseClicked(event, doubleClick);
         int x = (int) ((event.x() - ox) / scale), y = (int) ((event.y() - oy) / scale);
