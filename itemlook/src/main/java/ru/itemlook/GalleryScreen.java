@@ -169,8 +169,9 @@ public final class GalleryScreen extends Screen {
                 centered(g, selected ? "Выбрано" : "Использовать", x + 92, y + 120, 0xFFFFFFFF);
                 hit(x, y, 184, 132, () -> {
                     try {
+                        String previous = ItemLook.getString(entry.textureKey(), "");
                         ImageLibrary.assign(entry, file);
-                        ItemLook.applyNow = true;
+                        if (!file.getFileName().toString().equals(previous)) ItemLook.applyNow = true;
                         minecraft.setScreen(parent);
                     } catch (IOException e) {
                         message = "Не удалось назначить изображение";
