@@ -177,22 +177,21 @@ public final class VisualsMenu extends Screen {
             g.pose().popMatrix();
             label(g, "VISUALS", center, titleY + 25, 0xFFFFFF, 1);
             label(g, "v1.6.0", center, titleY + 45, 0xD9C6FF, .9f);
-            int y0 = 112;
+            int y0 = 126;
             for (int i = 0; i < HOME_BUTTONS.length; i++) {
                 final int n = i;
                 float appear = animations ? Math.max(0, Math.min(1, (elapsed(opened) * speedFactor() - 1.05f - i * .16f) / .42f)) : 1;
                 if (appear <= 0) continue;
                 float settle = appear * appear * (3f - 2f * appear);
-                float drift = animations ? (float) Math.sin(t * 1.15f + i * .8f) * 1.15f : 0f;
-                int y = y0 + i * 79 + (int) ((1f - settle) * 12f + drift);
-                int w = 270, h = 70, x = center - w / 2;
-                if (i == 3) {
-                    panel(g, x, y, w, h, 0xFF651C2B, 0xFFFF536D);
-                    g.fill(x + 3, y + 3, x + w - 3, y + h - 3, alpha(0xFF2038, .18f));
-                } else {
-                    drawTexture(g, "panel_main", x, y, w, h);
-                }
-                label(g, HOME_BUTTONS[i], center, y + h / 2, 0xFFFFFF, 1.12f);
+                float drift = animations ? (float) Math.sin(t * 1.05f + i * .8f) * .55f : 0f;
+                int y = y0 + i * 69 + (int) ((1f - settle) * 9f + drift);
+                int w = 286, h = 52, x = center - w / 2;
+                boolean danger = i == 3;
+                panel(g, x, y, w, h, danger ? 0xFF351522 : 0xFF14243B,
+                        danger ? 0xFFFF526D : 0xFF69CFFF);
+                g.fill(x + 3, y + 3, x + w - 3, y + 4, alpha(0xFFFFFF, .22f));
+                if (danger) g.fill(x + 2, y + 2, x + w - 2, y + h - 2, alpha(0xFF2638, .10f));
+                label(g, HOME_BUTTONS[i], center, y + h / 2, 0xFFFFFF, 1.05f);
                 hit(x, y, w, h, () -> {
                     if (n == 0) minecraft.setScreen(new ItemEditorScreen());
                     else if (n == 1) changePage("settings");
