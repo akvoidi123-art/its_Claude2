@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
@@ -91,7 +92,7 @@ public class ItemLook implements ClientModInitializer {
             if (p == null) return;
             ItemStack use = p.getUseItem();
             boolean using = p.isUsingItem();
-            boolean food = using && use.isEdible();
+            boolean food = using && use.has(DataComponents.FOOD);
             boolean potion = using && use.is(Items.POTION);
             if (food && p.getUseItemRemainingTicks() <= 1 && !eating) {
                 eating = true;
