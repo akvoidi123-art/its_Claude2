@@ -31,6 +31,8 @@ public class Menu extends Screen {
     private final long opened = System.nanoTime();
     private long switched = opened, domeAt, pressedAt, painted, last = opened, toastAt;
     private float tabPos, scale = 1, ox, oy, alpha = 1;
+    // Horizontal offset applied to hitboxes while the page content slides in.
+    private int hitOffsetX;
     private String toast = "";
     private DynamicTexture glass;
     private static final Identifier GLASS = Identifier.fromNamespaceAndPath("itemlook", "gen/glass");
@@ -77,7 +79,9 @@ public class Menu extends Screen {
     private void text(GuiGraphics g, String s, int cx, int cy, float a) {
         if (a * alpha > .05f) g.drawString(font, s, cx - font.width(s) / 2, cy - 4, col(0xFFFFFF, a));
     }
-    private void button(int x, int y, int w, int h, Runnable run) { hits.add(new Hit(x, y, w, h, run)); }
+    private void button(int x, int y, int w, int h, Runnable run) {
+        hits.add(new Hit(x + hitOffsetX, y, w, h, run));
+    }
 
     /** shimmering glass, cached and refreshed at a modest 10 FPS; the corner radius is baked into the picture */
     private void glass(GuiGraphics g, int x, int y, int w, int h, float radius) {
@@ -150,12 +154,13 @@ public class Menu extends Screen {
             return;
         }
         glass(g, 0, 0, W, H, 16);
-        tabs(g);
+        tabs(g, dt);
         float k = ease(since(switched) / .35f);
         alpha = k;
+        hitOffsetX = Math.round((1 - k) * 90);
         g.enableScissor(2, 44, W - 2, H - 2);
         g.pose().pushMatrix();
-        g.pose().translate((1 - k) * 90, 0);
+        g.pose().translate(hitOffsetX, 0);
         if (settings) settings(g);
         else if (tab == 3) sounds(g);
         else if (tab == 4) effects(g);
@@ -163,6 +168,7 @@ public class Menu extends Screen {
         else cards(g, lx, ly, dt);
         g.pose().popMatrix();
         g.disableScissor();
+        hitOffsetX = 0;
         alpha = 1;
 
         // gear
@@ -189,8 +195,9 @@ public class Menu extends Screen {
         g.pose().popMatrix();
     }
 
-    private void tabs(GuiGraphics g) {
-        tabPos += (tab - tabPos) * .25f;
+    private void tabs(GuiGraphics g, float dt) {
+        // Time-based easing keeps the indicator equally smooth at different FPS.
+        tabPos += (tab - tabPos) * (1f - (float) Math.exp(-18f * dt));
         round(g, 12, 12, 432, 28, 14, col(0xFFFFFF, .15f));
         round(g, 14 + Math.round(tabPos * 72), 15, 69, 22, 11, col(0xFFFFFF, .4f));
         for (int i = 0; i < TABS.length; i++) {
@@ -213,7 +220,7 @@ public class Menu extends Screen {
             final int mode = i;
             int x = 17 + i * 119;
             boolean on = ItemLook.get("look." + tab, 0) == i;
-            boolean hover = lx >= x && lx < x + 109 && ly >= 60 && ly < 205;
+            boolean hover = lx - hitOffsetX >= x && lx - hitOffsetX < x + 109 && ly >= 60 && ly < 205;
             lift[tab][i] += ((on || hover ? 1 : 0) - lift[tab][i]) * Math.min(1, dt * 12);
             int y = 62 - Math.round(lift[tab][i] * 5);
             if (on) round(g, x - 2, y - 2, 113, 149, 14, col(0x8FD0FF, .9f));
