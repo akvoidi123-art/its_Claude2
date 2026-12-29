@@ -67,6 +67,14 @@ public class ItemLook implements ClientModInitializer {
             save();
         }
     }
+    /** Persist a sound assignment and rebuild the pack only when it actually changes. */
+    static boolean setPersistentAndApply(String k, String value) {
+        String previous = CFG.getProperty(k, "");
+        if (Objects.equals(previous, value)) return false;
+        setPersistent(k, value);
+        applyNow = true;
+        return true;
+    }
     static void save() {
         try {
             Files.createDirectories(dir());
