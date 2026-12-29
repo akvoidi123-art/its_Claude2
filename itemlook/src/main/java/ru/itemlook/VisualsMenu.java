@@ -158,7 +158,7 @@ public final class VisualsMenu extends Screen {
                 int y = y0 + i * 47 + (int) ((1 - appear) * 13);
                 int w = 270, x = center - w / 2;
                 button(g, names[i], x, y, w, 36, a, i == 3, () -> {
-                    if (n == 0) minecraft.setScreen(new Menu());
+                    if (n == 0) minecraft.setScreen(new ItemEditorScreen());
                     else if (n == 1) changePage("settings");
                     else if (n == 2) changePage("about");
                     else minecraft.setScreen(null);
