@@ -165,7 +165,7 @@ public final class VisualsMenu extends Screen {
                 });
             }
         } else {
-            label(g, page.equals("settings") ? "Настройки" : "Развитие Plushki", center, 66 + bob, a, 1);
+            label(g, page.equals("settings") ? "Настройки" : "Развитие Plushki", center, (int) (66 + bob), a, 1);
             if (page.equals("settings")) {
                 int left = center - 174;
                 label(g, "Стиль интерфейса", center, 112, 0xFFFFFF, 1);
