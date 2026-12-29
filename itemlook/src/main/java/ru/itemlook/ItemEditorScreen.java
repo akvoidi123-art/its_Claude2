@@ -58,7 +58,6 @@ public final class ItemEditorScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() {
         ItemLook.save();
-        ItemLook.applyNow = true;
     }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
 
@@ -122,7 +121,7 @@ public final class ItemEditorScreen extends Screen {
                     boolean active = selected == j;
                     panel(g, x, y + 25, buttonW, 25, active);
                     centered(g, entry.choices().get(j), x + buttonW / 2, y + 37, active ? 0xFFFFFFFF : 0xFFD5D5E4);
-                    hit(x, y + 25, buttonW, 25, () -> ItemLook.setPersistent(entry.configKey(), choice));
+                    hit(x, y + 25, buttonW, 25, () -> ItemLook.setPersistentAndApply(entry.configKey(), choice));
                 }
             }
             if (entry.editorKind() == ItemCatalog.EditorKind.COLOR
@@ -143,7 +142,7 @@ public final class ItemEditorScreen extends Screen {
                         g.fill(x - 1, y + 33, x + 13, y + 35, 0xFFFFFFFF);
                         g.fill(x - 1, y + 47, x + 13, y + 49, 0xFFFFFFFF);
                     }
-                    hit(x - 2, y + 32, 16, 18, () -> ItemLook.setPersistent(entry.colorKey(), rgb));
+                    hit(x - 2, y + 32, 16, 18, () -> ItemLook.setPersistentAndApply(entry.colorKey(), rgb));
                     swatchX += 17;
                 }
             }
@@ -163,7 +162,7 @@ public final class ItemEditorScreen extends Screen {
         }
         panel(g, 110, 375, 110, 27, false);
         centered(g, "Звуки", 165, 388, 0xFFFFFFFF);
-        hit(110, 375, 110, 27, () -> minecraft.setScreen(new SoundEditorScreen()));
+        hit(110, 375, 110, 27, () -> minecraft.setScreen(new SoundEditorScreen(this)));
 
         panel(g, 235, 375, 170, 27, false);
         centered(g, "← Назад", 320, 388, 0xFFFFFFFF);
