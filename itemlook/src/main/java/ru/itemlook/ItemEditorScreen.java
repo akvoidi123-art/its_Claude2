@@ -97,6 +97,17 @@ public final class ItemEditorScreen extends Screen {
             g.drawString(font, entry.title(), 29, y + 6, 0xFFFFFFFF);
             String id = entry.registryId();
             int selected = ItemLook.get(entry.configKey(), entry.defaultChoice());
+            int customChoice = entry.choices().indexOf("Своя");
+            if (customChoice >= 0 && selected == customChoice) {
+                panel(g, 493, y + 3, 118, 19, ItemLook.getString(entry.textureKey(), "").length() > 0);
+                centered(g, "Выбрать картинку", 552, y + 12, 0xFFFFFFFF);
+                hit(493, y + 3, 118, 19, () -> minecraft.setScreen(new GalleryScreen(entry, this)));
+                String assigned = ItemLook.getString(entry.textureKey(), "");
+                if (!assigned.isBlank()) {
+                    String shown = assigned.length() > 23 ? assigned.substring(0, 20) + "…" : assigned;
+                    g.drawString(font, shown, 350, y + 7, 0xFFBFC7D9);
+                }
+            }
             if (!entry.choices().isEmpty()) {
                 int count = entry.choices().size();
                 int buttonW = Math.min(126, 570 / count);
