@@ -277,6 +277,51 @@ public class ItemLook implements ClientModInitializer {
     }
 
     /**
+     * Totem options are item-specific even though Minecraft currently has one
+     * vanilla totem item. The "off" option leaves the vanilla definition alone.
+     */
+    private static void applyTotemItem(Path assets) throws IOException {
+        ItemCatalog.Entry entry = ItemCatalog.find("minecraft:totem_of_undying");
+        if (entry != null && CFG.containsKey(entry.configKey())) {
+            int choice = get(entry.configKey(), entry.defaultChoice());
+            if (choice == 2 || choice == 3) return;
+            if (choice < 0 || choice > 1) return;
+            BufferedImage image = art(1, choice);
+            if (image == null) return;
+            texture(assets, "totem_individual", image);
+            item(assets, 1, "totem_of_undying", "totem_individual", false);
+            return;
+        }
+
+        // Compatibility for existing installations using the original category setting.
+        var legacy = art(1, get("look.1", 0));
+        if (legacy != null) {
+            texture(assets, "totem", legacy);
+            item(assets, 1, "totem_of_undying", "totem", false);
+        }
+    }
+
+    /**
+     * "Обычное" keeps each apple's vanilla appearance. Custom apple textures are
+     * deliberately deferred until the shared image library can assign a distinct
+     * asset to each registry ID instead of reusing one category-wide upload.
+     */
+    private static void applyAppleItems(Path assets) throws IOException {
+        List<ItemCatalog.Entry> apples = ItemCatalog.in(ItemCatalog.Category.APPLES);
+        boolean hasIndividualSettings = apples.stream().anyMatch(entry -> CFG.containsKey(entry.configKey()));
+        if (hasIndividualSettings) return;
+
+        // Preserve the previous category-wide behavior for older configurations.
+        var legacy = art(2, get("look.2", 0));
+        if (legacy != null) {
+            texture(assets, "apple", legacy);
+            texture(assets, "apple_purple", purple(legacy));
+            item(assets, 2, "golden_apple", "apple", false);
+            item(assets, 2, "enchanted_golden_apple", "apple_purple", false);
+        }
+    }
+
+    /**
      * Apply the new per-item sword choices when the user has configured at least one
      * individual sword. Unconfigured swords are deliberately left vanilla; this keeps
      * changing one row from unexpectedly changing every sword in the game.
@@ -323,18 +368,8 @@ public class ItemLook implements ClientModInitializer {
             wipe(root);
             write(root.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"Item Look\",\"min_format\":75,\"max_format\":75}}");
             applySwordItems(assets);
-            var totem = art(1, get("look.1", 0));
-            if (totem != null) {
-                texture(assets, "totem", totem);
-                item(assets, 1, "totem_of_undying", "totem", false);
-            }
-            var apple = art(2, get("look.2", 0));
-            if (apple != null) {
-                texture(assets, "apple", apple);
-                texture(assets, "apple_purple", purple(apple));
-                item(assets, 2, "golden_apple", "apple", false);
-                item(assets, 2, "enchanted_golden_apple", "apple_purple", false);
-            }
+            applyTotemItem(assets);
+            applyAppleItems(assets);
             var events = new ArrayList<String>();
             for (int i = 0; i < CATS.length; i++) {
                 Path ogg = assets.resolve("itemlook/sounds/" + CATS[i] + ".ogg");
