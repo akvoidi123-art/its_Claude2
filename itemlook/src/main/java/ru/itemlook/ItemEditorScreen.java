@@ -93,8 +93,8 @@ public final class ItemEditorScreen extends Screen {
         for (int i = scroll; i < Math.min(entries.size(), scroll + visible); i++) {
             ItemCatalog.Entry entry = entries.get(i);
             int y = rowTop + (i - scroll) * rowHeight;
-            panel(g, 18, y, 604, 47, false);
-            g.drawString(font, entry.title(), 29, y + 8, 0xFFFFFFFF);
+            panel(g, 18, y, 604, 56, false);
+            g.drawString(font, entry.title(), 29, y + 6, 0xFFFFFFFF);
             String id = entry.registryId();
             int selected = ItemLook.get(entry.configKey(), entry.defaultChoice());
             if (!entry.choices().isEmpty()) {
@@ -105,9 +105,9 @@ public final class ItemEditorScreen extends Screen {
                     final int choice = j;
                     int x = startX + j * (buttonW + 5);
                     boolean active = selected == j;
-                    panel(g, x, y + 7, buttonW, 31, active);
-                    centered(g, entry.choices().get(j), x + buttonW / 2, y + 22, active ? 0xFFFFFFFF : 0xFFD5D5E4);
-                    hit(x, y + 7, buttonW, 31, () -> ItemLook.set(entry.configKey(), choice));
+                    panel(g, x, y + 25, buttonW, 25, active);
+                    centered(g, entry.choices().get(j), x + buttonW / 2, y + 37, active ? 0xFFFFFFFF : 0xFFD5D5E4);
+                    hit(x, y + 25, buttonW, 25, () -> ItemLook.setPersistent(entry.configKey(), choice));
                 }
             }
             if (entry.editorKind() == ItemCatalog.EditorKind.COLOR
@@ -116,12 +116,12 @@ public final class ItemEditorScreen extends Screen {
                 int swatchX = 31;
                 for (int rgb : SWATCHES) {
                     int x = swatchX;
-                    g.fill(x, y + 30, x + 12, y + 42, color(rgb, 255));
+                    g.fill(x, y + 32, x + 12, y + 44, color(rgb, 255));
                     if (chosen == rgb) {
-                        g.fill(x - 1, y + 28, x + 13, y + 30, 0xFFFFFFFF);
-                        g.fill(x - 1, y + 42, x + 13, y + 44, 0xFFFFFFFF);
+                        g.fill(x - 1, y + 30, x + 13, y + 32, 0xFFFFFFFF);
+                        g.fill(x - 1, y + 44, x + 13, y + 46, 0xFFFFFFFF);
                     }
-                    hit(x - 2, y + 27, 16, 18, () -> ItemLook.set(entry.colorKey(), rgb));
+                    hit(x - 2, y + 29, 16, 18, () -> ItemLook.setPersistent(entry.colorKey(), rgb));
                     swatchX += 17;
                 }
             }
