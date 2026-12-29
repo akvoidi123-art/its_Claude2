@@ -148,27 +148,101 @@ public class ItemLook implements ClientModInitializer {
     }
     static Path custom(int cat) { return dir().resolve("custom_" + CATS[cat]); }
 
+    private static org.w3c.dom.Node gifNode(org.w3c.dom.Node root, String name) {
+        if (root == null) return null;
+        if (name.equals(root.getNodeName())) return root;
+        for (org.w3c.dom.Node child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
+            org.w3c.dom.Node found = gifNode(child, name);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static int gifInt(org.w3c.dom.Node root, String nodeName, String attribute, int fallback) {
+        org.w3c.dom.Node node = gifNode(root, nodeName);
+        if (node == null || node.getAttributes() == null || node.getAttributes().getNamedItem(attribute) == null)
+            return fallback;
+        try { return Integer.parseInt(node.getAttributes().getNamedItem(attribute).getNodeValue()); }
+        catch (NumberFormatException ignored) { return fallback; }
+    }
+
+    /** Decode GIF sub-frames using their offsets and disposal rules before exporting full frames. */
     private static java.util.List<BufferedImage> readCustom(Path f) throws IOException {
         var out = new ArrayList<BufferedImage>();
         try (ImageInputStream in = ImageIO.createImageInputStream(f.toFile())) {
             var readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) throw new IOException("not an image");
-            var r = readers.next();
-            r.setInput(in);
-            boolean gif = r.getFormatName().equalsIgnoreCase("gif");
-            int n = gif ? Math.min(60, r.getNumImages(true)) : 1;
-            BufferedImage canvas = null;
-            for (int i = 0; i < n; i++) {
-                var img = r.read(i);
-                if (canvas == null) canvas = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
-                var g = canvas.createGraphics();
-                g.drawImage(img, 0, 0, null);
-                g.dispose();
-                out.add(scale(canvas, 128, false));
+            var reader = readers.next();
+            try {
+                reader.setInput(in, false, false);
+                boolean gif = reader.getFormatName().equalsIgnoreCase("gif");
+                if (!gif) {
+                    BufferedImage image = reader.read(0);
+                    if (image != null) out.add(scale(image, 128, false));
+                    return out;
+                }
+
+                javax.imageio.metadata.IIOMetadata streamMetadata = reader.getStreamMetadata();
+                org.w3c.dom.Node streamRoot = streamMetadata == null ? null
+                        : streamMetadata.getAsTree("javax_imageio_gif_stream_1.0");
+                int width = gifInt(streamRoot, "LogicalScreenDescriptor", "logicalScreenWidth", -1);
+                int height = gifInt(streamRoot, "LogicalScreenDescriptor", "logicalScreenHeight", -1);
+                int count = Math.min(60, reader.getNumImages(true));
+                if (width <= 0 || height <= 0) {
+                    BufferedImage first = reader.read(0);
+                    width = first.getWidth(); height = first.getHeight();
+                }
+                BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+                java.awt.Rectangle previousRect = null;
+                String previousDisposal = "none";
+                BufferedImage previousCanvas = null;
+
+                for (int i = 0; i < count; i++) {
+                    if (i > 0 && previousRect != null) {
+                        if ("restoreToBackgroundColor".equals(previousDisposal)) {
+                            Graphics2D clear = canvas.createGraphics();
+                            clear.setComposite(java.awt.AlphaComposite.Clear);
+                            clear.fillRect(previousRect.x, previousRect.y, previousRect.width, previousRect.height);
+                            clear.dispose();
+                        } else if ("restoreToPrevious".equals(previousDisposal) && previousCanvas != null) {
+                            canvas = previousCanvas;
+                        }
+                    }
+
+                    javax.imageio.metadata.IIOMetadata metadata = reader.getImageMetadata(i);
+                    org.w3c.dom.Node root = metadata.getAsTree("javax_imageio_gif_image_1.0");
+                    int left = gifInt(root, "ImageDescriptor", "imageLeftPosition", 0);
+                    int top = gifInt(root, "ImageDescriptor", "imageTopPosition", 0);
+                    BufferedImage frame = reader.read(i);
+                    java.awt.Rectangle rect = new java.awt.Rectangle(left, top, frame.getWidth(), frame.getHeight());
+                    String disposal = "none";
+                    org.w3c.dom.Node control = gifNode(root, "GraphicControlExtension");
+                    if (control != null && control.getAttributes() != null
+                            && control.getAttributes().getNamedItem("disposalMethod") != null)
+                        disposal = control.getAttributes().getNamedItem("disposalMethod").getNodeValue();
+
+                    previousCanvas = "restoreToPrevious".equals(disposal) ? copyImage(canvas) : null;
+                    Graphics2D draw = canvas.createGraphics();
+                    draw.setComposite(java.awt.AlphaComposite.SrcOver);
+                    draw.drawImage(frame, left, top, null);
+                    draw.dispose();
+                    out.add(scale(copyImage(canvas), 128, false));
+                    previousRect = rect;
+                    previousDisposal = disposal;
+                }
+            } finally {
+                reader.dispose();
             }
-            r.dispose();
         }
         return out;
+    }
+
+    private static BufferedImage copyImage(BufferedImage source) {
+        BufferedImage copy = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = copy.createGraphics();
+        graphics.drawImage(source, 0, 0, null);
+        graphics.dispose();
+        return copy;
     }
 
     private static BufferedImage scale(BufferedImage src, int size, boolean fill) {
