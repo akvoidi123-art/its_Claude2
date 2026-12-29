@@ -29,14 +29,14 @@ import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 public class ItemLook implements ClientModInitializer {
-    static final String[] CATS = {"sword", "totem", "apple", "shot", "hit", "kill", "mace"};
-    static final int SHOT = 3, HIT = 4, KILL = 5, MACE = 6;
+    static final String[] CATS = {"sword", "totem", "apple", "shot", "hit", "kill", "mace", "potion"};
+    static final int SHOT = 3, HIT = 4, KILL = 5, MACE = 6, POTION = 7;
     /** how often each sound was asked for, used by the game test */
     static final int[] PLAYED = new int[CATS.length];
     private static SimpleSoundInstance killSound;
     static final Properties CFG = new Properties();
     static boolean dirty, applyNow;
-    private boolean eating;
+    private boolean eating, drinkingPotion;
 
     static Path dir() { return Minecraft.getInstance().gameDirectory.toPath().resolve("config/itemlook"); }
     static Path pack() { return Minecraft.getInstance().gameDirectory.toPath().resolve("resourcepacks/itemlook"); }
@@ -90,9 +90,19 @@ public class ItemLook implements ClientModInitializer {
             var p = mc.player;
             if (p == null) return;
             ItemStack use = p.getUseItem();
-            boolean apple = p.isUsingItem() && (use.is(Items.GOLDEN_APPLE) || use.is(Items.ENCHANTED_GOLDEN_APPLE));
-            if (apple && p.getUseItemRemainingTicks() <= 1 && !eating) { eating = true; play(2); }
-            if (!apple) eating = false;
+            boolean using = p.isUsingItem();
+            boolean food = using && use.isEdible();
+            boolean potion = using && use.is(Items.POTION);
+            if (food && p.getUseItemRemainingTicks() <= 1 && !eating) {
+                eating = true;
+                play(2); // legacy apple event now also serves the shared food sound slot
+            }
+            if (!food) eating = false;
+            if (potion && p.getUseItemRemainingTicks() <= 1 && !drinkingPotion) {
+                drinkingPotion = true;
+                play(POTION);
+            }
+            if (!potion) drinkingPotion = false;
             Effects.tick(mc);
         });
         ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> Combat.spawned(entity));
@@ -499,7 +509,12 @@ public class ItemLook implements ClientModInitializer {
                 Path ogg = assets.resolve("itemlook/sounds/" + CATS[i] + ".ogg");
                 Files.createDirectories(ogg.getParent());
                 Path own = dir().resolve("sound_" + CATS[i] + ".ogg");
-                boolean custom = get("snd." + i, 0) == 2 && isVorbis(own);
+                String editorKey = i == 0 ? "weapon" : i == 2 ? "food" : i == POTION ? "potion" : "";
+                String assignedName = editorKey.isEmpty() ? "" : getString("sound.editor." + editorKey, "");
+                Path assigned = assignedName.isBlank() ? null : ImageLibrary.soundsRoot().resolve(assignedName).normalize();
+                boolean assignedValid = assigned != null && assigned.getParent().equals(ImageLibrary.soundsRoot().toAbsolutePath().normalize())
+                        && Files.isRegularFile(assigned) && isVorbis(assigned);
+                boolean custom = assignedValid || (get("snd." + i, 0) == 2 && isVorbis(own));
                 var names = new ArrayList<String>();
                 if (!custom && i == SHOT) {             // two clips, the game picks one at random
                     for (String n : new String[]{"shot1", "shot2"}) {
@@ -507,8 +522,11 @@ public class ItemLook implements ClientModInitializer {
                         names.add("\"itemlook:" + n + "\"");
                     }
                 } else {
-                    if (custom) Files.copy(own, ogg);
-                    else try (var in = res(CATS[i] + ".ogg")) { Files.copy(in, ogg); }
+                    if (assignedValid) Files.copy(assigned, ogg);
+                    else if (custom) Files.copy(own, ogg);
+                    else if (i == POTION) {
+                        try (var in = res("apple.ogg")) { Files.copy(in, ogg); }
+                    } else try (var in = res(CATS[i] + ".ogg")) { Files.copy(in, ogg); }
                     names.add("\"itemlook:" + CATS[i] + "\"");
                 }
                 events.add("\"" + CATS[i] + "\":{\"sounds\":[" + String.join(",", names) + "]}");
