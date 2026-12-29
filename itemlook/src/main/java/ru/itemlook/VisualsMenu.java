@@ -234,6 +234,13 @@ public final class VisualsMenu extends Screen {
         });
 
         if (animations && intensity == 2 && page.equals("home")) label(g, "Новый стиль. Те же Plushki", center, 424, a, .72f);
+
+        // A short fade veil makes page changes feel deliberate without delaying input.
+        float transitionProgress = elapsed(transition);
+        if (animations && transitionProgress < .24f) {
+            float veil = (1f - transitionProgress / .24f) * .22f;
+            g.fill(0, 0, CANVAS_W, CANVAS_H, alpha(0x080713, veil));
+        }
         g.pose().popMatrix();
     }
 
