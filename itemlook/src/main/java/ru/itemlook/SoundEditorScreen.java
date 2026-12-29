@@ -18,6 +18,7 @@ public final class SoundEditorScreen extends Screen {
     private static final String[] TITLES = {"Оружие", "Еда", "Зелья"};
     private record Hit(int x, int y, int w, int h, Runnable action) { }
 
+    private final Screen parent;
     private final List<Hit> hits = new ArrayList<>();
     private int selected;
     private int scroll;
@@ -25,8 +26,9 @@ public final class SoundEditorScreen extends Screen {
     private float scale = 1, ox, oy;
     private String notice = "";
 
-    public SoundEditorScreen() {
+    public SoundEditorScreen(Screen parent) {
         super(Component.literal("Plushki Visuals — звуки"));
+        this.parent = parent;
         ImageLibrary.ensure();
         refresh();
     }
@@ -125,7 +127,7 @@ public final class SoundEditorScreen extends Screen {
         hit(24, 342, 110, 26, () -> { refresh(); notice = "Список обновлён"; });
         panel(g, 420, 342, 156, 26, false);
         text(g, "← Назад", 472, 351, 0xFFFFFFFF);
-        hit(420, 342, 156, 26, () -> minecraft.setScreen(new ItemEditorScreen()));
+        hit(420, 342, 156, 26, () -> minecraft.setScreen(parent));
         g.pose().popMatrix();
     }
 
