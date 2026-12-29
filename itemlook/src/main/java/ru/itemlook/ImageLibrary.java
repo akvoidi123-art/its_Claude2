@@ -95,6 +95,45 @@ public final class ImageLibrary {
         }
     }
 
+    private static final List<String> SOUND_EXTENSIONS = List.of(".ogg");
+
+    private static boolean isSound(String filename) {
+        String lower = filename.toLowerCase(Locale.ROOT);
+        return SOUND_EXTENSIONS.stream().anyMatch(lower::endsWith);
+    }
+
+    /** Available Vorbis sound files in the shared sound library. */
+    public static List<Path> sounds() {
+        try (Stream<Path> files = Files.list(soundsRoot())) {
+            return files.filter(Files::isRegularFile)
+                    .filter(path -> isSound(path.getFileName().toString()))
+                    .filter(ItemLook::isVorbis)
+                    .sorted(Comparator.comparing(path -> path.getFileName().toString().toLowerCase(Locale.ROOT)))
+                    .toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    /** Import only valid Ogg/Vorbis files; invalid or unsupported audio is rejected. */
+    public static Path importSound(Path source) throws IOException {
+        if (source == null || !Files.isRegularFile(source)
+                || !isSound(source.getFileName().toString()) || !ItemLook.isVorbis(source))
+            throw new IOException("Нужен файл OGG с кодеком Vorbis");
+        Files.createDirectories(soundsRoot());
+        String filename = source.getFileName().toString();
+        Path candidate = soundsRoot().resolve(filename);
+        if (Files.exists(candidate)) {
+            String stem = filename.substring(0, filename.length() - 4);
+            for (int i = 2; ; i++) {
+                candidate = soundsRoot().resolve(stem + "_" + i + ".ogg");
+                if (!Files.exists(candidate)) break;
+            }
+        }
+        Files.copy(source, candidate);
+        return candidate;
+    }
+
     /** List images in the shared root; legacy subfolders are not mixed into the gallery. */
     public static List<Path> images() {
         try (Stream<Path> files = Files.list(root())) {
