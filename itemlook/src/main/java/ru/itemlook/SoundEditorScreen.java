@@ -172,6 +172,10 @@ public final class SoundEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        int x = (int) ((mouseX - ox) / scale);
+        int y = (int) ((mouseY - oy) / scale);
+        // Only consume the wheel while the pointer is over the visible sound list.
+        if (x < 24 || x >= 576 || y < 158 || y >= 326) return false;
         int maxScroll = Math.max(0, sounds.size() - 5);
         if (verticalAmount < 0) scroll = Math.min(maxScroll, scroll + 1);
         else if (verticalAmount > 0) scroll = Math.max(0, scroll - 1);
