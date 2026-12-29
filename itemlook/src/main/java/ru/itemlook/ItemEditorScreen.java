@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class ItemEditorScreen extends Screen {
     private static final int BASE_W = 640, BASE_H = 420;
+    private static final int[] ACCENT_COLORS = {0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70};
     private static final int[] SWATCHES = {
             0xFFFFFF, 0xFF4F79, 0xFF9A42, 0xFFE04A, 0xA7D84A, 0x35C98A,
             0x32C7D9, 0x438BFF, 0x765BFF, 0xB65BDF, 0xF18CCB, 0x777777
@@ -27,8 +28,7 @@ public final class ItemEditorScreen extends Screen {
 
     public ItemEditorScreen() {
         super(Component.literal("Plushki Visuals — редактор предметов"));
-        int[] accents = {0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70};
-        accent = accents[Math.max(0, Math.min(accents.length - 1, ItemLook.get("visuals.color", 0)))];
+accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.get("visuals.color", 0)))];
     }
 
     private int color(int rgb, int a) { return (a << 24) | (rgb & 0xFFFFFF); }
@@ -43,10 +43,14 @@ public final class ItemEditorScreen extends Screen {
             g.fill(x, y, x + w, y + h, 0xE5101424);
             g.fill(x, y, x + w, y + 1, 0xFFFF4FCB);
             g.fill(x + w - 1, y, x + w, y + h, 0xFF42E9FF);
+            g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, 0xFFFF4FCB);
         } else {
             g.fill(x, y, x + w, y + h, 0xB52B3550);
             g.fill(x, y, x + w, y + 1, 0xCCFFFFFF);
             g.fill(x, y + h - 1, x + w, y + h, color(accent, 190));
+            g.fill(x + 3, y + 3, x + w - 3, y + 5, 0x22FFFFFF);
+            g.fill(x + 3, y + 5, x + w - 3, y + Math.min(h - 3, 9), 0x0FFFFFFF);
+            g.fill(x + 1, y + 2, x + 2, y + h - 2, 0x44FFFFFF);
         }
         if (selected) g.fill(x, y + h - 3, x + w, y + h, color(accent, 255));
     }
