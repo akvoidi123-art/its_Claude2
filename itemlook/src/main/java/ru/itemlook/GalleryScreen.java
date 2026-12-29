@@ -73,7 +73,7 @@ public final class GalleryScreen extends Screen {
             g.fill(x, y + h - 2, x + w, y + h, 0xFF17171D);
         } else if (style == 1) {
             g.fill(x, y, x + w, y + h, 0xE5101424);
-            g.fill(x, y, x + w, y + 1, 0xFFFF4FCB);
+            g.fill(x, y, x + w, y + 1, (0xF5 << 24) | accent);
             g.fill(x + w - 1, y, x + w, y + h, 0xFF42E9FF);
             g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, (0xB0 << 24) | accent);
         } else {
@@ -82,9 +82,9 @@ public final class GalleryScreen extends Screen {
             g.fill(x, y + h - 1, x + w, y + h, (180 << 24) | accent);
         }
         if (active) {
-            int marker = style == 0 ? 0xFFFFFFFF : style == 1 ? 0xFF42E9FF : accent;
+            int marker = style == 0 ? 0xFFFFFFFF : accent;
             g.fill(x, y + h - 3, x + w, y + h, marker);
-            if (style == 1) g.fill(x, y + h - 5, x + Math.min(w, 22), y + h - 3, 0xFFFF4FCB);
+            if (style == 1) g.fill(x, y + h - 5, x + Math.min(w, 22), y + h - 3, 0xFF42E9FF);
         }
     }
 
