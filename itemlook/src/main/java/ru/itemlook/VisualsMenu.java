@@ -170,7 +170,11 @@ public final class VisualsMenu extends Screen {
 
         if (page.equals("home")) {
             int titleY = (int) (76 - eased * 28 + bob * .45f);
-            label(g, "Plushki", center, titleY, a, 1.65f);
+            g.pose().pushMatrix();
+            g.pose().translate(center, titleY);
+            g.pose().scale(1.55f, 1.55f);
+            label(g, "Plushki", 0, 0, a, 1);
+            g.pose().popMatrix();
             label(g, "VISUALS", center, titleY + 25, 0xFFFFFF, 1);
             label(g, "v1.6.0", center, titleY + 45, 0xD9C6FF, .9f);
             int y0 = 112;
