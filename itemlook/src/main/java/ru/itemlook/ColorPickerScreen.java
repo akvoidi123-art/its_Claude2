@@ -81,12 +81,12 @@ public final class ColorPickerScreen extends Screen {
             g.fill(x, y, x + w, y + 1, 0xBFFFFFFF);
             g.fill(x, y + h - 1, x + w, y + h, 0x70202030);
         } else if (style == 1) {
-            // Glitch: split RGB edges and a restrained neon accent.
-            g.fill(x, y, x + w / 3, y + 2, 0xFFFF4B65);
+            // Glitch: retain the cyan RGB split while using the selected accent.
+            g.fill(x, y, x + w / 3, y + 2, (0xF5 << 24) | accent);
             g.fill(x + w / 3, y, x + w, y + 2, 0xFF36E5FF);
-            g.fill(x, y + h - 2, x + w, y + h - 1, 0xCCFF4B65);
+            g.fill(x, y + h - 2, x + w, y + h - 1, (0xCC << 24) | accent);
             g.fill(x + 2, y + 2, x + 3, y + h - 2, 0xAA36E5FF);
-            g.fill(x + w - 3, y + 2, x + w - 2, y + h - 2, 0xAAFF4B65);
+            g.fill(x + w - 3, y + 2, x + w - 2, y + h - 2, (0xAA << 24) | accent);
             g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, (0xB0 << 24) | accent);
         } else {
             // Liquid Glass: translucent highlight, soft accent rim and lower reflection.
