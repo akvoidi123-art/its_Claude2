@@ -44,6 +44,7 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
             g.fill(x, y, x + w, y + 1, 0xFFFF4FCB);
             g.fill(x + w - 1, y, x + w, y + h, 0xFF42E9FF);
             g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, 0xFFFF4FCB);
+            g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, color(accent, 185));
         } else {
             g.fill(x, y, x + w, y + h, 0xB52B3550);
             g.fill(x, y, x + w, y + 1, 0xCCFFFFFF);
