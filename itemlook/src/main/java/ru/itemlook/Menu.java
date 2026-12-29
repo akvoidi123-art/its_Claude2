@@ -153,7 +153,10 @@ public class Menu extends Screen {
             g.pose().popMatrix();
             return;
         }
+        // Soft outer frame and a restrained highlight keep the glass panel readable.
+        round(g, -2, -2, W + 4, H + 4, 19, col(0x080D1B, .42f));
         glass(g, 0, 0, W, H, 16);
+        round(g, 1, 1, W - 2, 2, 1, col(0xFFFFFF, .18f));
         tabs(g, dt);
         float k = ease(since(switched) / .35f);
         alpha = k;
@@ -169,6 +172,11 @@ public class Menu extends Screen {
         g.pose().popMatrix();
         g.disableScissor();
         hitOffsetX = 0;
+        // Brand line is deliberately outside the card grid, so it never crowds controls.
+        if (!settings && tab < 3) {
+            round(g, 196, 46, 108, 1, 1, col(0xFFFFFF, .28f));
+            text(g, "PLUSHKI", 250, 52, .9f);
+        }
         alpha = 1;
 
         // gear
@@ -222,10 +230,14 @@ public class Menu extends Screen {
             boolean on = ItemLook.get("look." + tab, 0) == i;
             boolean hover = lx - hitOffsetX >= x && lx - hitOffsetX < x + 109 && ly >= 60 && ly < 205;
             lift[tab][i] += ((on || hover ? 1 : 0) - lift[tab][i]) * Math.min(1, dt * 12);
-            int y = 62 - Math.round(lift[tab][i] * 5);
-            if (on) round(g, x - 2, y - 2, 113, 149, 14, col(0x8FD0FF, .9f));
-            round(g, x, y, 109, 145, 12, col(0xFFFFFF, on ? .3f : .14f + .1f * lift[tab][i]));
-            int bob = (int) (Math.sin(since(opened) * 3 + i) * 2.5);
+            int floatPhase = (int) Math.round(Math.sin(since(opened) * 2.15f + i * .82f) * 2.0f);
+            int y = 62 - Math.round(lift[tab][i] * 5) + floatPhase;
+            // A soft offset shadow separates each tile from the animated glass behind it.
+            round(g, x + 1, y + 4, 109, 145, 12, col(0x070B18, .34f));
+            if (on) round(g, x - 3, y - 3, 115, 151, 15, col(0x8FD0FF, .72f));
+            round(g, x, y, 109, 145, 12, col(0xFFFFFF, on ? .34f : .16f + .1f * lift[tab][i]));
+            round(g, x + 2, y + 2, 105, 1, 1, col(0xFFFFFF, on ? .38f : .16f));
+            int bob = (int) (Math.sin(since(opened) * 2.15f + i * .82f) * 2.0f);
             Art a = arts[tab][i];
             if (i == 2) text(g, "✕", x + 54, y + 60, .8f);
             else if (a == null) {
