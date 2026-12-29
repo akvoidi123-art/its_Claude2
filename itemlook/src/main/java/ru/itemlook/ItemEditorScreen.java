@@ -128,15 +128,22 @@ public final class ItemEditorScreen extends Screen {
             if (entry.editorKind() == ItemCatalog.EditorKind.COLOR
                     || entry.editorKind() == ItemCatalog.EditorKind.COLOR_AND_CHOICE) {
                 int chosen = ItemLook.get(entry.colorKey(), SWATCHES[0]);
-                int swatchX = 31;
+                g.fill(31, y + 32, 49, y + 50, color(chosen, 255));
+                panel(g, 58, y + 31, 126, 20, false);
+                centered(g, String.format(java.util.Locale.ROOT, "#%06X", chosen & 0xFFFFFF), 121, y + 41, 0xFFFFFFFF);
+                hit(58, y + 31, 126, 20, () -> minecraft.setScreen(new ColorPickerScreen(entry, this)));
+                panel(g, 190, y + 31, 132, 20, false);
+                centered(g, "Настроить цвет", 256, y + 41, 0xFFFFFFFF);
+                hit(190, y + 31, 132, 20, () -> minecraft.setScreen(new ColorPickerScreen(entry, this)));
+                int swatchX = 338;
                 for (int rgb : SWATCHES) {
                     int x = swatchX;
-                    g.fill(x, y + 32, x + 12, y + 44, color(rgb, 255));
+                    g.fill(x, y + 35, x + 12, y + 47, color(rgb, 255));
                     if (chosen == rgb) {
-                        g.fill(x - 1, y + 30, x + 13, y + 32, 0xFFFFFFFF);
-                        g.fill(x - 1, y + 44, x + 13, y + 46, 0xFFFFFFFF);
+                        g.fill(x - 1, y + 33, x + 13, y + 35, 0xFFFFFFFF);
+                        g.fill(x - 1, y + 47, x + 13, y + 49, 0xFFFFFFFF);
                     }
-                    hit(x - 2, y + 29, 16, 18, () -> ItemLook.setPersistent(entry.colorKey(), rgb));
+                    hit(x - 2, y + 32, 16, 18, () -> ItemLook.setPersistent(entry.colorKey(), rgb));
                     swatchX += 17;
                 }
             }
