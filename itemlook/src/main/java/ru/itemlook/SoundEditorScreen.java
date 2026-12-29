@@ -47,9 +47,9 @@ public final class SoundEditorScreen extends Screen {
             g.fill(x, y, x + w, y + 2, 0xFFB7B7C2);
         } else if (style == 1) {
             g.fill(x, y, x + w, y + h, 0xE5101424);
-            g.fill(x, y, x + w, y + 1, 0xFFFF4FCB);
+            g.fill(x, y, x + w, y + 1, (0xF5 << 24) | accent());
             g.fill(x + w - 1, y, x + w, y + h, 0xFF42E9FF);
-            g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, 0xFFFF4FCB);
+            g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, (0xE6 << 24) | accent());
             g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, (0xB0 << 24) | accent());
         } else {
             g.fill(x, y, x + w, y + h, 0xB52B3550);
