@@ -1,0 +1,208 @@
+package ru.itemlook;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+/** Per-item HSV color editor with precise RGB channel controls and HEX readout. */
+public final class ColorPickerScreen extends Screen {
+    private static final int W = 640, H = 420;
+    private record Hit(int x, int y, int w, int h, Runnable action) { }
+    private final ItemCatalog.Entry entry;
+    private final Screen parent;
+    private final List<Hit> hits = new ArrayList<>();
+    private int rgb;
+    private float hue, saturation, value;
+    private float scale = 1f, ox, oy;
+    private boolean draggingSV, draggingHue;
+
+    public ColorPickerScreen(ItemCatalog.Entry entry, Screen parent) {
+        super(Component.literal("Plushki Visuals — выбор цвета"));
+        this.entry = entry;
+        this.parent = parent;
+        rgb = ItemLook.get(entry.colorKey(), 0xFFFFFF) & 0xFFFFFF;
+        float[] hsv = rgbToHsv(rgb);
+        hue = hsv[0]; saturation = hsv[1]; value = hsv[2];
+    }
+
+    private static float[] rgbToHsv(int color) {
+        float r = ((color >> 16) & 255) / 255f, g = ((color >> 8) & 255) / 255f, b = (color & 255) / 255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), delta = max - min;
+        float h = 0;
+        if (delta > 0) {
+            if (max == r) h = ((g - b) / delta) % 6f;
+            else if (max == g) h = (b - r) / delta + 2f;
+            else h = (r - g) / delta + 4f;
+            h /= 6f;
+            if (h < 0) h += 1f;
+        }
+        return new float[]{h, max == 0 ? 0 : delta / max, max};
+    }
+
+    private static int hsvToRgb(float h, float s, float v) {
+        float c = v * s, x = c * (1 - Math.abs((h * 6) % 2 - 1)), m = v - c;
+        float r = 0, g = 0, b = 0;
+        int sector = (int) (h * 6) % 6;
+        switch (sector) {
+            case 0 -> { r = c; g = x; }
+            case 1 -> { r = x; g = c; }
+            case 2 -> { g = c; b = x; }
+            case 3 -> { g = x; b = c; }
+            case 4 -> { r = x; b = c; }
+            default -> { r = c; b = x; }
+        }
+        return (Math.round((r + m) * 255) << 16) | (Math.round((g + m) * 255) << 8) | Math.round((b + m) * 255);
+    }
+
+    private int color(int alpha, int value) { return (alpha << 24) | (value & 0xFFFFFF); }
+    private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
+    private void panel(GuiGraphics g, int x, int y, int w, int h, int fill) {
+        g.fill(x, y, x + w, y + h, fill);
+        g.fill(x, y, x + w, y + 1, 0xBFFFFFFF);
+        g.fill(x, y + h - 1, x + w, y + h, 0x70202030);
+    }
+    private void centered(GuiGraphics g, String text, int cx, int cy, int tint) {
+        g.drawString(font, text, cx - font.width(text) / 2, cy - font.lineHeight / 2, tint);
+    }
+    private void update() {
+        rgb = hsvToRgb(hue, saturation, value);
+    }
+    private void adjust(int channel, int amount) {
+        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+        if (channel == 0) r = Math.max(0, Math.min(255, r + amount));
+        if (channel == 1) g = Math.max(0, Math.min(255, g + amount));
+        if (channel == 2) b = Math.max(0, Math.min(255, b + amount));
+        rgb = (r << 16) | (g << 8) | b;
+        float[] hsv = rgbToHsv(rgb);
+        hue = hsv[0]; saturation = hsv[1]; value = hsv[2];
+    }
+    private void setSV(int x, int y) {
+        saturation = Math.max(0, Math.min(1, (x - 42) / 250f));
+        value = 1f - Math.max(0, Math.min(1, (y - 100) / 180f));
+        update();
+    }
+    private void setHue(int x) {
+        hue = Math.max(0, Math.min(1, (x - 42) / 250f));
+        update();
+    }
+    private void saveAndClose() {
+        ItemLook.setPersistent(entry.colorKey(), rgb);
+        minecraft.setScreen(parent);
+    }
+
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        hits.clear();
+        scale = Math.max(.01f, Math.min(width / (float) W, height / (float) H));
+        ox = (width - W * scale) / 2f; oy = (height - H * scale) / 2f;
+        g.fill(0, 0, width, height, 0xAA060411);
+        g.pose().pushMatrix(); g.pose().translate(ox, oy); g.pose().scale(scale, scale);
+
+        panel(g, 10, 10, 620, 400, 0xD9283046);
+        centered(g, "ТОЧНАЯ НАСТРОЙКА ЦВЕТА", 320, 31, 0xFFFFFFFF);
+        centered(g, entry.title(), 320, 53, 0xFFD8D5E8);
+
+        // Saturation/value field: two cached-by-math gradients, drawn only for this screen.
+        for (int x = 0; x < 250; x += 2) {
+            int stripHue = hsvToRgb(hue, x / 250f, 1f);
+            for (int y = 0; y < 180; y += 3) {
+                float v = 1f - y / 180f;
+                int c = hsvToRgb(hue, x / 250f, v);
+                g.fill(42 + x, 100 + y, 44 + x, 103 + y, color(255, c));
+            }
+        }
+        int cursorX = 42 + Math.round(saturation * 250);
+        int cursorY = 100 + Math.round((1 - value) * 180);
+        g.fill(cursorX - 3, cursorY - 1, cursorX + 4, cursorY + 2, 0xFFFFFFFF);
+        g.fill(cursorX - 1, cursorY - 3, cursorX + 2, cursorY + 4, 0xFFFFFFFF);
+        hit(42, 100, 250, 180, () -> { });
+
+        centered(g, "Насыщенность / яркость", 167, 91, 0xFFD9D9E8);
+
+        // Hue bar.
+        for (int x = 0; x < 250; x += 2) {
+            int c = hsvToRgb(x / 250f, 1, 1);
+            g.fill(42 + x, 296, 44 + x, 310, color(255, c));
+        }
+        int hueX = 42 + Math.round(hue * 250);
+        g.fill(hueX - 2, 293, hueX + 3, 313, 0xFFFFFFFF);
+        centered(g, "Оттенок", 167, 286, 0xFFD9D9E8);
+        hit(42, 293, 250, 20, () -> { });
+
+        panel(g, 342, 100, 250, 86, 0xFF202638);
+        g.fill(355, 113, 579, 173, color(255, rgb));
+        centered(g, "Предпросмотр", 467, 198, 0xFFD9D9E8);
+        String hex = String.format(java.util.Locale.ROOT, "#%06X", rgb);
+        panel(g, 342, 220, 250, 36, 0xFF202638);
+        centered(g, "HEX  " + hex, 467, 238, 0xFFFFFFFF);
+
+        String[] channels = {"R", "G", "B"};
+        int[] values = {(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255};
+        for (int i = 0; i < 3; i++) {
+            int y = 273 + i * 36;
+            centered(g, channels[i] + "  " + values[i], 389, y + 12, 0xFFFFFFFF);
+            panel(g, 445, y, 42, 24, 0xFF30384D);
+            centered(g, "−", 466, y + 12, 0xFFFFFFFF);
+            final int channel = i;
+            hit(445, y, 42, 24, () -> adjust(channel, -1));
+            panel(g, 493, y, 42, 24, 0xFF30384D);
+            centered(g, "+", 514, y + 12, 0xFFFFFFFF);
+            hit(493, y, 42, 24, () -> adjust(channel, 1));
+            panel(g, 541, y, 42, 24, 0xFF30384D);
+            centered(g, "±10", 562, y + 12, 0xFFFFFFFF);
+            hit(541, y, 42, 24, () -> adjust(channel, 10));
+        }
+
+        panel(g, 42, 348, 132, 30, 0xFF30384D);
+        centered(g, "Сбросить", 108, 363, 0xFFFFFFFF);
+        hit(42, 348, 132, 30, () -> {
+            rgb = 0xFFFFFF; hue = 0; saturation = 0; value = 1;
+        });
+        panel(g, 190, 348, 132, 30, 0xFF30384D);
+        centered(g, "Отмена", 256, 363, 0xFFFFFFFF);
+        hit(190, 348, 132, 30, () -> minecraft.setScreen(parent));
+        panel(g, 460, 348, 132, 30, 0xFF485B86);
+        centered(g, "Применить", 526, 363, 0xFFFFFFFF);
+        hit(460, 348, 132, 30, this::saveAndClose);
+        g.pose().popMatrix();
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+        int x = (int) ((event.x() - ox) / scale), y = (int) ((event.y() - oy) / scale);
+        if (x >= 42 && x <= 292 && y >= 100 && y <= 280) {
+            draggingSV = true; setSV(x, y); return true;
+        }
+        if (x >= 42 && x <= 292 && y >= 293 && y <= 313) {
+            draggingHue = true; setHue(x); return true;
+        }
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (x >= h.x() && x < h.x() + h.w() && y >= h.y() && y < h.y() + h.h()) {
+                h.action().run(); return true;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double deltaX, double deltaY) {
+        int x = (int) ((event.x() - ox) / scale), y = (int) ((event.y() - oy) / scale);
+        if (draggingSV) { setSV(x, y); return true; }
+        if (draggingHue) { setHue(x); return true; }
+        return super.mouseDragged(event, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        draggingSV = false; draggingHue = false;
+        return super.mouseReleased(event);
+    }
+}
