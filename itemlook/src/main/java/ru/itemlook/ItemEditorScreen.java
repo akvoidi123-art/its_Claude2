@@ -44,7 +44,7 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
     private int color(int rgb, int a) { return (a << 24) | (rgb & 0xFFFFFF); }
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
     private void panel(GuiGraphics g, int x, int y, int w, int h, boolean selected) {
-        int style = Math.max(0, Math.min(2, ItemLook.get("visuals.style", 2)));
+        int style = 2; // The test branch always renders the Liquid Glass editor.
         if (style == 0) {
             g.fill(x, y, x + w, y + h, 0xE02B2B34);
             g.fill(x, y, x + w, y + 2, 0xFFB7B7C2);
@@ -56,7 +56,7 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
             g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, color(accent, 230));
             g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, color(accent, 185));
         } else {
-            String panelTexture = (w >= 600 && h >= 300) ? "panel_main" : "panel_item_preview";
+            String panelTexture = (h >= 45 && w >= 300) ? "panel_item_preview" : "panel_main";
             drawTexture(g, panelTexture, x, y, w, h);
             g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, color(accent, selected ? 235 : 95));
             if (selected) g.fill(x + 2, y + h - 4, x + w - 2, y + h - 2, 0x44FFFFFF);
