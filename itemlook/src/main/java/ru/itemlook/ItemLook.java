@@ -444,7 +444,16 @@ public class ItemLook implements ClientModInitializer {
                 BufferedImage tinted = recolor(original, tint);
                 String textureId = "editor_" + itemId;
                 texture(assets, textureId, tinted);
-                item(assets, transformCategory, itemId, textureId, false);
+                if (category == ItemCatalog.Category.POTIONS) {
+                    // Keep the vanilla item definition (including its potion tint source)
+                    // and the bottle overlay. Replace only the liquid texture layer.
+                    write(assets.resolve("minecraft/models/item/" + itemId + ".json"),
+                            "{\\"parent\\":\\"minecraft:item/generated\\",\\"textures\\":{"
+                            + "\\"layer0\\":\\"minecraft:item/potion_overlay\\","
+                            + "\\"layer1\\":\\"itemlook:item/" + textureId + "\\"}}");
+                } else {
+                    item(assets, transformCategory, itemId, textureId, false);
+                }
             } catch (IOException missingTexture) {
                 // One missing/renamed vanilla sprite must not prevent every other
                 // configured item and sound from being written into the resource pack.
