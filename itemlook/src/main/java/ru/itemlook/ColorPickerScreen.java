@@ -87,6 +87,7 @@ public final class ColorPickerScreen extends Screen {
             g.fill(x, y + h - 2, x + w, y + h - 1, 0xCCFF4B65);
             g.fill(x + 2, y + 2, x + 3, y + h - 2, 0xAA36E5FF);
             g.fill(x + w - 3, y + 2, x + w - 2, y + h - 2, 0xAAFF4B65);
+            g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, (0xB0 << 24) | accent);
         } else {
             // Liquid Glass: translucent highlight, soft accent rim and lower reflection.
             g.fill(x, y, x + w, y + h, 0x18FFFFFF);
