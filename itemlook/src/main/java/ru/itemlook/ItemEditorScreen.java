@@ -143,16 +143,21 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
                 panel(g, 190, y + 31, 132, 20, false);
                 centered(g, "Настроить цвет", 256, y + 41, 0xFFFFFFFF);
                 hit(190, y + 31, 132, 20, () -> minecraft.setScreen(new ColorPickerScreen(entry, this)));
-                int swatchX = 338;
-                for (int rgb : SWATCHES) {
-                    int x = swatchX;
-                    g.fill(x, y + 35, x + 12, y + 47, color(rgb, 255));
-                    if (chosen == rgb) {
-                        g.fill(x - 1, y + 33, x + 13, y + 35, 0xFFFFFFFF);
-                        g.fill(x - 1, y + 47, x + 13, y + 49, 0xFFFFFFFF);
+                // Quick swatches fit color-only rows. On potion rows they would
+                // overlap the separate appearance-choice buttons; the full color
+                // picker above remains available for COLOR_AND_CHOICE items.
+                if (entry.editorKind() == ItemCatalog.EditorKind.COLOR) {
+                    int swatchX = 338;
+                    for (int rgb : SWATCHES) {
+                        int x = swatchX;
+                        g.fill(x, y + 35, x + 12, y + 47, color(rgb, 255));
+                        if (chosen == rgb) {
+                            g.fill(x - 1, y + 33, x + 13, y + 35, 0xFFFFFFFF);
+                            g.fill(x - 1, y + 47, x + 13, y + 49, 0xFFFFFFFF);
+                        }
+                        hit(x - 2, y + 32, 16, 18, () -> ItemLook.setPersistentAndApply(entry.colorKey(), rgb));
+                        swatchX += 17;
                     }
-                    hit(x - 2, y + 32, 16, 18, () -> ItemLook.setPersistentAndApply(entry.colorKey(), rgb));
-                    swatchX += 17;
                 }
             }
             if (entry.editorKind() == ItemCatalog.EditorKind.PLACEHOLDER) {
