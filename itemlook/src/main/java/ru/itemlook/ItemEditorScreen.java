@@ -196,6 +196,9 @@ public final class ItemEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        int logicalX = (int) ((mouseX - offsetX) / scale);
+        int logicalY = (int) ((mouseY - offsetY) / scale);
+        if (logicalX < 18 || logicalX >= 622 || logicalY < 85 || logicalY >= 366) return false;
         int maxScroll = Math.max(0, ItemCatalog.in(category).size() - 4);
         if (verticalAmount < 0) scroll = Math.min(maxScroll, scroll + 1);
         else if (verticalAmount > 0) scroll = Math.max(0, scroll - 1);
