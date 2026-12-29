@@ -235,6 +235,12 @@ public final class VisualsMenu extends Screen {
     }
 
     @Override
+    public void removed() {
+        // Persist visual preferences when the menu closes, including via Escape.
+        ItemLook.save();
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         if (e.button() != 0) return super.mouseClicked(e, doubleClick);
         int x = (int) ((e.x() - offsetX) / uiScale);
