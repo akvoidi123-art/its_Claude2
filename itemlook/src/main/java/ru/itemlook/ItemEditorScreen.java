@@ -59,6 +59,10 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
         g.drawString(font, text, cx - font.width(text) / 2, cy - font.lineHeight / 2, rgb);
     }
 
+    @Override public void onClose() {
+        minecraft.setScreen(new VisualsMenu());
+    }
+
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() {
         ItemLook.save();
