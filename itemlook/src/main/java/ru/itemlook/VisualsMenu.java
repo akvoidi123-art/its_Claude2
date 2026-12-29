@@ -56,7 +56,7 @@ public final class VisualsMenu extends Screen {
     private int alpha(int rgb, float a) { return (clamp(Math.round(a * 255), 0, 255) << 24) | (rgb & 0xFFFFFF); }
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
     private void changePage(String next) { page = next; transition = System.nanoTime(); }
-    private void save(String key, int value) { ItemLook.set("visuals." + key, value); }
+    private void save(String key, int value) { ItemLook.setPersistent("visuals." + key, value); }
 
     private void panel(GuiGraphics g, int x, int y, int w, int h, int fill, int edge) {
         if (style == 0) {
