@@ -18,6 +18,7 @@ public final class VisualsMenu extends Screen {
     private long opened = System.nanoTime();
     private long transition = opened;
     private long selfDestructAt;
+    private long destructOpenedAt;
     private boolean animations = true;
     private int style, color, speed = 1, intensity = 1;
 
@@ -169,10 +170,23 @@ public final class VisualsMenu extends Screen {
             button(g,"← Назад",center-90,height-58,180,34,a,false,()->changePage("home"));
         }
 
-        // Tiny red self-destruct control stays in the upper-right corner.
-        panel(g,width-34,8,24,24,0x55151D,0xFF526D);
-        label(g,"×",width-22,20,0xFF6677,1);
-        hit(width-36,6,28,28,()->selfDestructAt=System.nanoTime());
+        // Two-stage emergency control: first lift the red safety lid, then trigger a harmless visual shutdown.
+        int dcx = width - 25, dcy = 21;
+        panel(g,dcx-16,dcy-10,32,22,0xFF5A101C,0xFFFF465B);
+        g.fill(dcx-10,dcy-5,dcx+10,dcy+8,0xFFFF263F);
+        g.fill(dcx-7,dcy-3,dcx+7,dcy+5,0xFFB80F2C);
+        float lid = destructOpenedAt == 0 ? 0 : Math.min(1, elapsed(destructOpenedAt)/.42f);
+        g.pose().pushMatrix();
+        g.pose().translate(dcx+13,dcy-5);
+        g.pose().rotate(-lid*1.35f);
+        g.fill(-24,-5,0,1,0xCCF5FAFF);
+        g.fill(-24,-8,-21,4,0xFFFFFFFF);
+        g.pose().popMatrix();
+        label(g,"!",dcx,dcy+1,0xFFFFFFFF,1);
+        hit(dcx-19,dcy-15,38,34,()->{
+            if (destructOpenedAt == 0 || elapsed(destructOpenedAt) > 4f) destructOpenedAt = System.nanoTime();
+            else if (elapsed(destructOpenedAt) >= .35f) selfDestructAt = System.nanoTime();
+        });
         if (animations && intensity==2 && page.equals("home")) {
             int x=center-12,y=(int)(height*.91f);
             label(g,"Новый стиль. Те же Plushki",center,y,a,.72f);
