@@ -9,7 +9,6 @@ import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
@@ -19,19 +18,16 @@ public final class Effects {
  private static final Identifier DEATH_ID=Identifier.fromNamespaceAndPath("itemlook","death_aggressive");
  private static DynamicTexture mainTexture,rareTexture,deathTexture;
  private static long alertAt=-1,nextAlertAt,deathAt;
- private static boolean critical,wasDead,rareAlert,respawnSent;
+ private static boolean critical,wasDead,rareAlert;
  private static String deathLine;
  private static final String[] AGGRESSIVE={"ezz...","нищеброд...","лох...","нуб...","лошара...","бомж...","нищук...","голодранец...","слабак...","дно...","позор...","отброс..."};
  private static final String[] CALM={"ты сможешь!","не унывай!","бывает!","ещё одна попытка!","всё впереди!","держись!","не сдавайся!","почти получилось!","удачи в следующий раз!","верь в себя!"};
  private static final long DEATH_SCREEN_MS=3000L;
- private static final long AUTO_RESPAWN_MS=2500L;
  private Effects(){}
 
  static void resetHealth(){alertAt=-1;nextAlertAt=0;critical=false;rareAlert=false;}
- static void resetDeath(){deathLine=null;deathAt=0;respawnSent=false;wasDead=false;}
- private static boolean deathFeatureEnabled(){
-  return ItemLook.get("effect.death",0)!=0 && ItemLook.get("effect.autorespawn",1)!=0;
- }
+ static void resetDeath(){deathLine=null;deathAt=0;wasDead=false;}
+ private static boolean deathFeatureEnabled(){ return ItemLook.get("effect.death",0)!=0; }
 
  static void tick(Minecraft mc){
   var p=mc.player;
@@ -42,21 +38,9 @@ public final class Effects {
   boolean deathScreen=mc.screen instanceof DeathScreen;
   if(deathScreen&&!wasDead){
    int mode=ItemLook.get("effect.death",0);
-   boolean auto=ItemLook.get("effect.autorespawn",1)!=0;
-   deathLine=auto&&mode==1?AGGRESSIVE[ThreadLocalRandom.current().nextInt(AGGRESSIVE.length)]
-           :auto&&mode==2?CALM[ThreadLocalRandom.current().nextInt(CALM.length)]:null;
+   deathLine=mode==1?AGGRESSIVE[ThreadLocalRandom.current().nextInt(AGGRESSIVE.length)]
+           :mode==2?CALM[ThreadLocalRandom.current().nextInt(CALM.length)]:null;
    deathAt=now;
-   respawnSent=false;
-  }
-
-  if(deathScreen&&deathLine!=null&&deathFeatureEnabled()&&!respawnSent
-          &&now-deathAt>=AUTO_RESPAWN_MS){
-   var listener=mc.getConnection();
-   if(listener!=null){
-    listener.getConnection().send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-    respawnSent=true;
-    mc.setScreen(null);
-   }
   }
 
   if(deathScreen||p.isDeadOrDying())wasDead=true;
