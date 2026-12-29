@@ -3,6 +3,8 @@ package ru.itemlook;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -42,7 +44,7 @@ public final class VisualsMenu extends Screen {
 
     public VisualsMenu() {
         super(Component.literal("Plushki Visuals"));
-        style = clamp(ItemLook.get("visuals.style", 2), 0, 2);
+        style = 2; // Dedicated Liquid Glass test branch.
         color = clamp(ItemLook.get("visuals.color", 0), 0, COLORS.length - 1);
         speed = clamp(ItemLook.get("visuals.speed", 1), 0, 2);
         intensity = clamp(ItemLook.get("visuals.intensity", 1), 0, 2);
@@ -57,6 +59,14 @@ public final class VisualsMenu extends Screen {
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
     private void changePage(String next) { page = next; transition = System.nanoTime(); }
     private void save(String key, int value) { ItemLook.setPersistent("visuals." + key, value); }
+
+    private static ResourceLocation texture(String name) {
+        return ResourceLocation.fromNamespaceAndPath("itemlook", "textures/gui/liquid_glass/" + name + ".png");
+    }
+
+    private void drawTexture(GuiGraphics g, String name, int x, int y, int w, int h) {
+        g.blit(RenderPipelines.GUI_TEXTURED, texture(name), x, y, 0, 0, w, h, w, h);
+    }
 
     private void panel(GuiGraphics g, int x, int y, int w, int h, int fill, int edge) {
         if (style == 0) {
@@ -170,7 +180,10 @@ public final class VisualsMenu extends Screen {
                 if (appear <= 0) continue;
                 int y = y0 + i * 47 + (int) ((1 - appear) * 13);
                 int w = 270, x = center - w / 2;
-                button(g, HOME_BUTTONS[i], x, y, w, 36, a, i == 3, () -> {
+                String[] buttonTextures = {"menu_play", "menu_settings", "menu_gallery", "menu_close"};
+                drawTexture(g, buttonTextures[i], x, y, w, 54);
+                label(g, HOME_BUTTONS[i], center, y + 27, 0xFFFFFF, 1);
+                hit(x, y, w, 54, () -> {
                     if (n == 0) minecraft.setScreen(new ItemEditorScreen());
                     else if (n == 1) changePage("settings");
                     else if (n == 2) changePage("about");
@@ -182,11 +195,8 @@ public final class VisualsMenu extends Screen {
             if (page.equals("settings")) {
                 int left = center - 174;
                 label(g, "Стиль интерфейса", center, 103, 0xFFFFFF, 1);
-                for (int i = 0; i < 3; i++) {
-                    final int n = i;
-                    int x = left + i * 116;
-                    button(g, STYLES[i], x, 119, 108, 34, i == style ? a : 0x77718A, false, () -> { style = n; save("style", n); });
-                }
+                drawTexture(g, "panel_main", center - 174, 88, 348, 58);
+                label(g, "Liquid Glass", center, 117, 0xFFFFFF, 1);
                 label(g, "Цвет меню", center, 169, 0xFFFFFF, 1);
                 for (int i = 0; i < COLORS.length; i++) {
                     int x = center - (COLORS.length * 30) / 2 + i * 30;
