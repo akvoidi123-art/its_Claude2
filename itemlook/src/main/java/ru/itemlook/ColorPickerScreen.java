@@ -23,7 +23,9 @@ public final class ColorPickerScreen extends Screen {
     private float scale = 1f, ox, oy;
     private boolean draggingSV, draggingHue;
     private DynamicTexture gradientTexture;
+    private DynamicTexture hueTexture;
     private static final Identifier GRADIENT_ID = Identifier.fromNamespaceAndPath("itemlook", "gen/color_picker_sv");
+    private static final Identifier HUE_ID = Identifier.fromNamespaceAndPath("itemlook", "gen/color_picker_hue");
     private float gradientHue = -1f;
 
     public ColorPickerScreen(ItemCatalog.Entry entry, Screen parent) {
@@ -96,11 +98,27 @@ public final class ColorPickerScreen extends Screen {
         gradientHue = hue;
     }
 
+    /** Build the hue strip once; its pixels never change while this screen is open. */
+    private void createHueTexture() {
+        if (hueTexture != null) return;
+        NativeImage pixels = new NativeImage(250, 14, false);
+        for (int x = 0; x < 250; x++) {
+            int rgb = hsvToRgb(x / 250f, 1f, 1f);
+            for (int y = 0; y < 14; y++) pixels.setPixel(x, y, 0xFF000000 | rgb);
+        }
+        hueTexture = new DynamicTexture(() -> "Plushki color picker hue", pixels);
+        minecraft.getTextureManager().register(HUE_ID, hueTexture);
+    }
+
     @Override
     public void removed() {
         if (gradientTexture != null) {
             minecraft.getTextureManager().release(GRADIENT_ID);
             gradientTexture = null;
+        }
+        if (hueTexture != null) {
+            minecraft.getTextureManager().release(HUE_ID);
+            hueTexture = null;
         }
     }
     private void adjust(int channel, int amount) {
@@ -152,11 +170,9 @@ public final class ColorPickerScreen extends Screen {
 
         centered(g, "Насыщенность / яркость", 167, 91, 0xFFD9D9E8);
 
-        // Hue bar.
-        for (int x = 0; x < 250; x += 2) {
-            int c = hsvToRgb(x / 250f, 1, 1);
-            g.fill(42 + x, 296, 44 + x, 310, color(255, c));
-        }
+        // Cached hue strip: one texture blit instead of 125 fill calls per frame.
+        createHueTexture();
+        g.blit(RenderPipelines.GUI_TEXTURED, HUE_ID, 42, 296, 0f, 0f, 250, 14, 250, 14);
         int hueX = 42 + Math.round(hue * 250);
         g.fill(hueX - 2, 293, hueX + 3, 313, 0xFFFFFFFF);
         centered(g, "Оттенок", 167, 286, 0xFFD9D9E8);
