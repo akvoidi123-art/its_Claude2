@@ -44,7 +44,16 @@ public final class GalleryScreen extends Screen {
         refresh();
     }
 
+    private void releaseThumbnails() {
+        for (Thumb thumb : thumbnails.values()) {
+            try { minecraft.getTextureManager().release(thumb.id()); }
+            catch (RuntimeException ignored) { }
+        }
+        thumbnails.clear();
+    }
+
     private void refresh() {
+        releaseThumbnails();
         ImageLibrary.ensure();
         images = ImageLibrary.images();
         int maxPage = Math.max(0, (images.size() - 1) / PAGE_SIZE);
@@ -123,6 +132,11 @@ public final class GalleryScreen extends Screen {
                 }
             });
         });
+    }
+
+    @Override
+    public void removed() {
+        releaseThumbnails();
     }
 
     @Override public boolean isPauseScreen() { return false; }
