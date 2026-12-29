@@ -46,10 +46,10 @@ public final class ImageLibrary {
                     "и длительность GIF; мод ограничивает загрузку 60 кадрами.\n\n" +
                     "Звуки для будущей библиотеки звуков помещай в config/itemlook/sounds/.\n");
             }
-            migrate(ItemLook.custom(0), folder("swords").resolve("current.png"));
-            migrate(ItemLook.custom(1), folder("totems").resolve("current.png"));
+            migrate(ItemLook.custom(0), root().resolve("legacy_sword_current.png"));
+            migrate(ItemLook.custom(1), root().resolve("legacy_totem_current.png"));
             for (String id : GuiSkins.IDS)
-                migrate(GuiSkins.path(id), folder("gui").resolve(id + ".png"));
+                migrate(GuiSkins.path(id), root().resolve("legacy_gui_" + id + ".png"));
         } catch (IOException e) {
             e.printStackTrace();
         }
