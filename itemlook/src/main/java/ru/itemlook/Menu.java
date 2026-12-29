@@ -230,8 +230,7 @@ public class Menu extends Screen {
             boolean on = ItemLook.get("look." + tab, 0) == i;
             boolean hover = lx - hitOffsetX >= x && lx - hitOffsetX < x + 109 && ly >= 60 && ly < 205;
             lift[tab][i] += ((on || hover ? 1 : 0) - lift[tab][i]) * Math.min(1, dt * 12);
-            int floatPhase = (int) Math.round(Math.sin(since(opened) * 2.15f + i * .82f) * 2.0f);
-            int y = 62 - Math.round(lift[tab][i] * 5) + floatPhase;
+            int y = 62 - Math.round(lift[tab][i] * 5);
             // A soft offset shadow separates each tile from the animated glass behind it.
             round(g, x + 1, y + 4, 109, 145, 12, col(0x070B18, .34f));
             if (on) round(g, x - 3, y - 3, 115, 151, 15, col(0x8FD0FF, .72f));
