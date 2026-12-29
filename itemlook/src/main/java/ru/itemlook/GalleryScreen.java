@@ -25,6 +25,9 @@ import net.minecraft.resources.Identifier;
 /** In-menu gallery for choosing a unique image for one catalog item. */
 public final class GalleryScreen extends Screen {
     private static final int W = 640, H = 420, PAGE_SIZE = 6;
+    private static final int[] ACCENT_COLORS = {
+            0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70
+    };
     private record Hit(int x, int y, int w, int h, Runnable action) { }
     private record Thumb(Identifier id, int width, int height) { }
 
