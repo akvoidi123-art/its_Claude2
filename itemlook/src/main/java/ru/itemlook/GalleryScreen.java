@@ -141,6 +141,10 @@ public final class GalleryScreen extends Screen {
         releaseThumbnails();
     }
 
+    @Override public void onClose() {
+        minecraft.setScreen(parent);
+    }
+
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
 
