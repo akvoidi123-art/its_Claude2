@@ -144,26 +144,23 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
             if (entry.editorKind() == ItemCatalog.EditorKind.COLOR
                     || entry.editorKind() == ItemCatalog.EditorKind.COLOR_AND_CHOICE) {
                 int chosen = ItemLook.get(entry.colorKey(), SWATCHES[0]);
-                g.fill(31, y + 32, 49, y + 50, color(chosen, 255));
-                panel(g, 58, y + 31, 126, 20, false);
-                centered(g, String.format(java.util.Locale.ROOT, "#%06X", chosen & 0xFFFFFF), 121, y + 41, 0xFFFFFFFF);
-                hit(58, y + 31, 126, 20, () -> minecraft.setScreen(new ColorPickerScreen(entry, this)));
-                panel(g, 190, y + 31, 132, 20, false);
-                centered(g, "Настроить цвет", 256, y + 41, 0xFFFFFFFF);
-                hit(190, y + 31, 132, 20, () -> minecraft.setScreen(new ColorPickerScreen(entry, this)));
-                // Quick swatches fit color-only rows. On potion rows they would
-                // overlap the separate appearance-choice buttons; the full color
-                // picker above remains available for COLOR_AND_CHOICE items.
+                g.fill(31, y + 57, 49, y + 75, color(chosen, 255));
+                panel(g, 58, y + 56, 126, 20, false);
+                centered(g, String.format(java.util.Locale.ROOT, "#%06X", chosen & 0xFFFFFF), 121, y + 66, 0xFFFFFFFF);
+                hit(58, y + 56, 126, 20, () -> minecraft.setScreen(new ColorPickerScreen(entry, this)));
+                panel(g, 190, y + 56, 132, 20, false);
+                centered(g, "Настроить цвет", 256, y + 66, 0xFFFFFFFF);
+                hit(190, y + 56, 132, 20, () -> minecraft.setScreen(new ColorPickerScreen(entry, this)));
                 if (entry.editorKind() == ItemCatalog.EditorKind.COLOR) {
                     int swatchX = 338;
                     for (int rgb : SWATCHES) {
                         int x = swatchX;
-                        g.fill(x, y + 35, x + 12, y + 47, color(rgb, 255));
+                        g.fill(x, y + 60, x + 12, y + 72, color(rgb, 255));
                         if (chosen == rgb) {
-                            g.fill(x - 1, y + 33, x + 13, y + 35, 0xFFFFFFFF);
-                            g.fill(x - 1, y + 47, x + 13, y + 49, 0xFFFFFFFF);
+                            g.fill(x - 1, y + 58, x + 13, y + 60, 0xFFFFFFFF);
+                            g.fill(x - 1, y + 72, x + 13, y + 74, 0xFFFFFFFF);
                         }
-                        hit(x - 2, y + 32, 16, 18, () -> ItemLook.setPersistentAndApply(entry.colorKey(), rgb));
+                        hit(x - 2, y + 57, 16, 18, () -> ItemLook.setPersistentAndApply(entry.colorKey(), rgb));
                         swatchX += 17;
                     }
                 }
@@ -221,7 +218,7 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
         int logicalX = (int) ((mouseX - offsetX) / scale);
         int logicalY = (int) ((mouseY - offsetY) / scale);
         if (logicalX < 18 || logicalX >= 622 || logicalY < 85 || logicalY >= 366) return false;
-        int maxScroll = Math.max(0, ItemCatalog.in(category).size() - 4);
+        int maxScroll = Math.max(0, ItemCatalog.in(category).size() - 3);
         if (verticalAmount < 0) scroll = Math.min(maxScroll, scroll + 1);
         else if (verticalAmount > 0) scroll = Math.max(0, scroll - 1);
         return true;
