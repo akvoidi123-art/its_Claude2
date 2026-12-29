@@ -68,10 +68,33 @@ public final class ColorPickerScreen extends Screen {
 
     private int color(int alpha, int value) { return (alpha << 24) | (value & 0xFFFFFF); }
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
+    private static final int[] ACCENT_COLORS = {
+            0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70
+    };
+
     private void panel(GuiGraphics g, int x, int y, int w, int h, int fill) {
+        int style = Math.max(0, Math.min(2, ItemLook.get("visuals.style", 2)));
+        int accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1,
+                ItemLook.get("visuals.color", 0)))];
         g.fill(x, y, x + w, y + h, fill);
-        g.fill(x, y, x + w, y + 1, 0xBFFFFFFF);
-        g.fill(x, y + h - 1, x + w, y + h, 0x70202030);
+        if (style == 0) {
+            g.fill(x, y, x + w, y + 1, 0xBFFFFFFF);
+            g.fill(x, y + h - 1, x + w, y + h, 0x70202030);
+        } else if (style == 1) {
+            // Glitch: split RGB edges and a restrained neon accent.
+            g.fill(x, y, x + w / 3, y + 2, 0xFFFF4B65);
+            g.fill(x + w / 3, y, x + w, y + 2, 0xFF36E5FF);
+            g.fill(x, y + h - 2, x + w, y + h - 1, 0xCCFF4B65);
+            g.fill(x + 2, y + 2, x + 3, y + h - 2, 0xAA36E5FF);
+            g.fill(x + w - 3, y + 2, x + w - 2, y + h - 2, 0xAAFF4B65);
+        } else {
+            // Liquid Glass: translucent highlight, soft accent rim and lower reflection.
+            g.fill(x, y, x + w, y + h, 0x18FFFFFF);
+            g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xBFFFFFFF);
+            g.fill(x, y, x + w, y + 1, (0x88 << 24) | accent);
+            g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x66FFFFFF);
+            g.fill(x, y + h - 1, x + w, y + h, (0x66 << 24) | accent);
+        }
     }
     private void centered(GuiGraphics g, String text, int cx, int cy, int tint) {
         g.drawString(font, text, cx - font.width(text) / 2, cy - font.lineHeight / 2, tint);
