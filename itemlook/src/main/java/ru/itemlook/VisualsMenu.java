@@ -72,6 +72,7 @@ public final class VisualsMenu extends Screen {
             g.fill(x, y, x + 1, y + h, alpha(0xFF4ACB, .75f));
             g.fill(x + w - 1, y, x + w, y + h, alpha(0x42E9FF, .75f));
             if (((x + y) / 7) % 2 == 0) g.fill(x + 5, y + 2, x + Math.min(w - 5, w / 3), y + 3, alpha(0xFF4ACB, .8f));
+            g.fill(x + 4, y + h - 4, x + Math.min(w - 4, 18), y + h - 3, alpha(0x42E9FF, .9f));
         } else {
             g.fill(x, y, x + w, y + h, alpha(fill, .58f));
             g.fill(x, y, x + w, y + 1, alpha(0xFFFFFF, .7f));
@@ -79,6 +80,8 @@ public final class VisualsMenu extends Screen {
             g.fill(x, y, x + 1, y + h, alpha(0xFFFFFF, .42f));
             g.fill(x + w - 1, y, x + w, y + h, alpha(edge, .7f));
             g.fill(x + 3, y + 3, x + w - 3, y + 4, alpha(0xFFFFFF, .13f));
+            g.fill(x + 4, y + 5, x + w - 4, y + Math.min(h - 4, 8), alpha(0xFFFFFF, .055f));
+            g.fill(x + 2, y + h / 2, x + 3, y + h - 3, alpha(0xFFFFFF, .12f));
         }
     }
 
