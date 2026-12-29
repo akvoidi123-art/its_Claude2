@@ -84,7 +84,8 @@ public final class SoundEditorScreen extends Screen {
             String state = filename.isBlank() ? "Не выбран" : filename;
             if (state.length() > 19) state = state.substring(0, 16) + "…";
             text(g, state, x + 12, 96, 0xFFBFC7D9);
-            hit(x, 68, 174, 42, () -> selected = i);
+            int tabIndex = i;
+            hit(x, 68, 174, 42, () -> selected = tabIndex);
         }
 
         panel(g, 24, 122, 552, 30, false);
