@@ -80,7 +80,6 @@ public final class Effects {
  static void renderHud(GuiGraphics g,net.minecraft.client.DeltaTracker delta){
   var mc=Minecraft.getInstance();
   if(mc.player==null)return;
-  if(mc.screen==null)renderDeathOverlay(g,false);
   if(mc.screen!=null||alertAt<0)return;
   long elapsed=System.currentTimeMillis()-alertAt;
   if(elapsed>=500){rareAlert=false;return;}
@@ -95,10 +94,10 @@ public final class Effects {
 
  public static void renderDeath(GuiGraphics g){
   if(!(Minecraft.getInstance().screen instanceof DeathScreen))return;
-  renderDeathOverlay(g,true);
+  renderDeathOverlay(g);
  }
 
- private static void renderDeathOverlay(GuiGraphics g,boolean deathScreen){
+ private static void renderDeathOverlay(GuiGraphics g){
   var mc=Minecraft.getInstance();
   if(!deathFeatureEnabled()||deathLine==null)return;
   long age=System.currentTimeMillis()-deathAt;
