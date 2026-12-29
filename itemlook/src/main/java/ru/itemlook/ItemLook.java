@@ -43,6 +43,7 @@ public class ItemLook implements ClientModInitializer {
     static int get(String k, int def) {
         try { return Integer.parseInt(CFG.getProperty(k, "" + def)); } catch (NumberFormatException e) { return def; }
     }
+    static String getString(String k, String def) { return CFG.getProperty(k, def); }
     static void set(String k, int v) { if (get(k, Integer.MIN_VALUE) != v) { CFG.setProperty(k, "" + v); dirty = true; } }
     /** Persist an editor choice immediately so closing the screen or the game cannot lose it. */
     static void setPersistent(String k, int v) {
@@ -50,6 +51,13 @@ public class ItemLook implements ClientModInitializer {
         if (dirty) {
             save();
             dirty = false;
+        }
+    }
+    static void setPersistent(String k, String value) {
+        String previous = CFG.getProperty(k);
+        if (!Objects.equals(previous, value)) {
+            CFG.setProperty(k, value);
+            save();
         }
     }
     static void save() {
@@ -276,6 +284,41 @@ public class ItemLook implements ClientModInitializer {
         }
     }
 
+    /** Build an animated item texture from the image assigned to this exact item. */
+    private static BufferedImage assignedArt(ItemCatalog.Entry entry, int category) {
+        Path file = ImageLibrary.assignedImage(entry);
+        if (file == null) return null;
+        try {
+            List<BufferedImage> frames = readCustom(file);
+            if (frames.isEmpty()) return null;
+            String mask = null;
+            if (category == 0) mask = "m_sword";
+            else if (category == 1) mask = get("shape.1", 0) == 0 ? "m_circle" : "m_totem";
+            else if (category == 2 && get("shape.2", 1) == 1) mask = "m_apple";
+            int size = category == 1 ? 96 : 128;
+            BufferedImage out = new BufferedImage(size, size * frames.size(), BufferedImage.TYPE_INT_ARGB);
+            BufferedImage matte = mask == null ? null : scale(load(mask + ".png"), size, false);
+            for (int frame = 0; frame < frames.size(); frame++) {
+                BufferedImage scaled = scale(frames.get(frame), size, mask != null && category == 2);
+                for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+                    int pixel = scaled.getRGB(x, y);
+                    if (matte != null && (matte.getRGB(x, y) >>> 24) < 128) pixel = 0;
+                    else if (matte != null && category == 2) pixel = over(pixel, 0xFFFFCD3C);
+                    else if (matte != null && category == 1) {
+                        double distance = Math.hypot(x - size / 2.0, y + size * .45);
+                        if (distance < size * .8) pixel = mix(pixel, 0xFFFFFFFF, .22);
+                        if (edge(matte, x, y)) pixel = 0xFFE1F2FF;
+                    }
+                    out.setRGB(x, frame * size + y, pixel);
+                }
+            }
+            return out;
+        } catch (IOException e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
     /**
      * Totem options are item-specific even though Minecraft currently has one
      * vanilla totem item. The "off" option leaves the vanilla definition alone.
@@ -284,9 +327,11 @@ public class ItemLook implements ClientModInitializer {
         ItemCatalog.Entry entry = ItemCatalog.find("minecraft:totem_of_undying");
         if (entry != null && CFG.containsKey(entry.configKey())) {
             int choice = get(entry.configKey(), entry.defaultChoice());
-            if (choice == 2 || choice == 3) return;
-            if (choice < 0 || choice > 1) return;
-            BufferedImage image = art(1, choice);
+            if (choice == 2) return;
+            if (choice < 0 || choice > 3) return;
+            BufferedImage image = choice == 3
+                    ? assignedArt(entry, 1)
+                    : art(1, choice);
             if (image == null) return;
             texture(assets, "totem_individual", image);
             item(assets, 1, "totem_of_undying", "totem_individual", false);
@@ -309,7 +354,23 @@ public class ItemLook implements ClientModInitializer {
     private static void applyAppleItems(Path assets) throws IOException {
         List<ItemCatalog.Entry> apples = ItemCatalog.in(ItemCatalog.Category.APPLES);
         boolean hasIndividualSettings = apples.stream().anyMatch(entry -> CFG.containsKey(entry.configKey()));
-        if (hasIndividualSettings) return;
+        if (hasIndividualSettings) {
+            for (ItemCatalog.Entry entry : apples) {
+                if (!CFG.containsKey(entry.configKey()) || get(entry.configKey(), 0) != 1) continue;
+                BufferedImage image = assignedArt(entry, 2);
+                if (image == null) continue;
+                String itemId = entry.registryId().substring(entry.registryId().indexOf(':') + 1);
+                String textureId = "apple_" + itemId;
+                texture(assets, textureId, image);
+                if (itemId.equals("enchanted_golden_apple")) {
+                    texture(assets, textureId + "_purple", purple(image));
+                    item(assets, 2, itemId, textureId + "_purple", false);
+                } else {
+                    item(assets, 2, itemId, textureId, false);
+                }
+            }
+            return;
+        }
 
         // Preserve the previous category-wide behavior for older configurations.
         var legacy = art(2, get("look.2", 0));
@@ -347,14 +408,14 @@ public class ItemLook implements ClientModInitializer {
             if (!CFG.containsKey(entry.configKey())) continue;
             int choice = get(entry.configKey(), entry.defaultChoice());
             // "Выкл" means restore the untouched vanilla item definition.
-            // "Своя" is wired in the gallery/import stage; don't substitute another
-            // sword's texture while that per-item asset path is not yet available.
-            if (choice == 2 || choice == 3) continue;
-            if (choice < 0 || choice > 1) continue;
+            if (choice == 2) continue;
+            if (choice < 0 || choice > 3) continue;
 
             String itemId = entry.registryId().substring(entry.registryId().indexOf(':') + 1);
             String textureId = "sword_" + itemId;
-            BufferedImage image = art(0, choice);
+            BufferedImage image = choice == 3
+                    ? assignedArt(entry, 0)
+                    : art(0, choice);
             if (image == null) continue;
             texture(assets, textureId, image);
             item(assets, 0, itemId, textureId, choice == 0);
