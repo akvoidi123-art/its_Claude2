@@ -448,9 +448,9 @@ public class ItemLook implements ClientModInitializer {
                     // Keep the vanilla item definition (including its potion tint source)
                     // and the bottle overlay. Replace only the liquid texture layer.
                     write(assets.resolve("minecraft/models/item/" + itemId + ".json"),
-                            "{\\"parent\\":\\"minecraft:item/generated\\",\\"textures\\":{"
-                            + "\\"layer0\\":\\"minecraft:item/potion_overlay\\","
-                            + "\\"layer1\\":\\"itemlook:item/" + textureId + "\\"}}");
+                            "{\"parent\":\"minecraft:item/generated\",\"textures\":{"
+                            + "\"layer0\":\"minecraft:item/potion_overlay\","
+                            + "\"layer1\":\"itemlook:item/" + textureId + "\"}}");
                 } else {
                     item(assets, transformCategory, itemId, textureId, false);
                 }
