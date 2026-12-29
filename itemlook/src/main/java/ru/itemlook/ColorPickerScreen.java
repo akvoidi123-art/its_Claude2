@@ -2,10 +2,14 @@ package ru.itemlook;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /** Per-item HSV color editor with precise RGB channel controls and HEX readout. */
 public final class ColorPickerScreen extends Screen {
@@ -18,6 +22,9 @@ public final class ColorPickerScreen extends Screen {
     private float hue, saturation, value;
     private float scale = 1f, ox, oy;
     private boolean draggingSV, draggingHue;
+    private DynamicTexture gradientTexture;
+    private static final Identifier GRADIENT_ID = Identifier.fromNamespaceAndPath("itemlook", "gen/color_picker_sv");
+    private float gradientHue = -1f;
 
     public ColorPickerScreen(ItemCatalog.Entry entry, Screen parent) {
         super(Component.literal("Plushki Visuals — выбор цвета"));
@@ -70,6 +77,32 @@ public final class ColorPickerScreen extends Screen {
     private void update() {
         rgb = hsvToRgb(hue, saturation, value);
     }
+
+    /** Rebuild the SV texture only when hue changes, never once per rendered frame. */
+    private void refreshGradient() {
+        if (gradientTexture != null && Math.abs(gradientHue - hue) < 0.0001f) return;
+        NativeImage pixels = new NativeImage(250, 180, false);
+        for (int y = 0; y < 180; y++) for (int x = 0; x < 250; x++) {
+            int c = hsvToRgb(hue, x / 249f, 1f - y / 179f);
+            pixels.setPixel(x, y, 0xFF000000 | c);
+        }
+        if (gradientTexture == null) {
+            gradientTexture = new DynamicTexture(() -> "Plushki color picker gradient", pixels);
+            minecraft.getTextureManager().register(GRADIENT_ID, gradientTexture);
+        } else {
+            gradientTexture.setPixels(pixels);
+            gradientTexture.upload();
+        }
+        gradientHue = hue;
+    }
+
+    @Override
+    public void removed() {
+        if (gradientTexture != null) {
+            minecraft.getTextureManager().release(GRADIENT_ID);
+            gradientTexture = null;
+        }
+    }
     private void adjust(int channel, int amount) {
         int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
         if (channel == 0) r = Math.max(0, Math.min(255, r + amount));
@@ -108,15 +141,9 @@ public final class ColorPickerScreen extends Screen {
         centered(g, "ТОЧНАЯ НАСТРОЙКА ЦВЕТА", 320, 31, 0xFFFFFFFF);
         centered(g, entry.title(), 320, 53, 0xFFD8D5E8);
 
-        // Saturation/value field: two cached-by-math gradients, drawn only for this screen.
-        for (int x = 0; x < 250; x += 2) {
-            int stripHue = hsvToRgb(hue, x / 250f, 1f);
-            for (int y = 0; y < 180; y += 3) {
-                float v = 1f - y / 180f;
-                int c = hsvToRgb(hue, x / 250f, v);
-                g.fill(42 + x, 100 + y, 44 + x, 103 + y, color(255, c));
-            }
-        }
+        // A single cached GPU texture replaces thousands of per-frame fill calls.
+        refreshGradient();
+        g.blit(RenderPipelines.GUI_TEXTURED, GRADIENT_ID, 42, 100, 0f, 0f, 250, 180, 250, 180);
         int cursorX = 42 + Math.round(saturation * 250);
         int cursorY = 100 + Math.round((1 - value) * 180);
         g.fill(cursorX - 3, cursorY - 1, cursorX + 4, cursorY + 2, 0xFFFFFFFF);
