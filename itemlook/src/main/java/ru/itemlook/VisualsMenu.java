@@ -32,7 +32,7 @@ public final class VisualsMenu extends Screen {
 
     private static int clamp(int n, int min, int max) { return Math.max(min, Math.min(max, n)); }
     private float elapsed(long from) { return (System.nanoTime() - from) / 1_000_000_000f; }
-    private float speedFactor() { return speed == 0 ? 1.65f : speed == 2 ? .62f : 1f; }
+    private float speedFactor() { return speed == 0 ? .65f : speed == 2 ? 1.5f : 1f; }
     private int accent() { return COLORS[color]; }
     private int alpha(int rgb, float a) { return (clamp(Math.round(a * 255), 0, 255) << 24) | (rgb & 0xFFFFFF); }
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x,y,w,h,action)); }
@@ -64,7 +64,7 @@ public final class VisualsMenu extends Screen {
     }
 
     private void label(GuiGraphics g, String value, int cx, int cy, int color, float a) {
-        int x = cx-font.width(value)/2, y = cy-font.height/2;
+        int x = cx-font.width(value)/2, y = cy-font.lineHeight/2;
         if (style == 1) {
             g.drawString(font, value, x-1, y, alpha(0xFF4ACB,a*.55f));
             g.drawString(font, value, x+1, y, alpha(0x42E9FF,a*.55f));
@@ -91,7 +91,7 @@ public final class VisualsMenu extends Screen {
         int a = accent();
         g.fill(0,0,width,height,0x99060413);
         // Subtle ambient particles: fixed count and no per-frame texture work.
-        if (animations && intensity > 0) {
+        if (animations) {
             int count = intensity == 0 ? 4 : intensity == 1 ? 8 : 13;
             for (int i=0;i<count;i++) {
                 float phase = t*.35f + i*2.399f;
