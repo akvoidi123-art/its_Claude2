@@ -29,6 +29,17 @@ public final class ImageLibrary {
         try {
             Files.createDirectories(root());
             Files.createDirectories(soundsRoot());
+            Path soundsReadme = soundsRoot().resolve("README.txt");
+            if (!Files.exists(soundsReadme)) {
+                Files.writeString(soundsReadme,
+                    "Plushki Visuals — библиотека звуков\\n\\n" +
+                    "Помещай сюда звуковые файлы в формате OGG Vorbis:\\n" +
+                    "config/itemlook/sounds/\\n\\n" +
+                    "Добавить файл можно также кнопкой «Добавить OGG» в разделе «Звуки».\\n" +
+                    "Поддерживается именно кодек Vorbis внутри контейнера OGG.\\n" +
+                    "Переименование файлов после назначения может сбросить привязку.\\n" +
+                    "Чтобы заменить звук, выбери другой файл в меню мода.\\n");
+            }
             migrateLegacyFolder("swords");
             migrateLegacyFolder("totems");
             migrateLegacyFolder("gui");
