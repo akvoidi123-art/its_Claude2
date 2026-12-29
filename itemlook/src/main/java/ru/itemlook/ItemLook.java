@@ -276,18 +276,53 @@ public class ItemLook implements ClientModInitializer {
         }
     }
 
+    /**
+     * Apply the new per-item sword choices when the user has configured at least one
+     * individual sword. Unconfigured swords are deliberately left vanilla; this keeps
+     * changing one row from unexpectedly changing every sword in the game.
+     *
+     * Older installations that have never touched the individual editor retain the
+     * original category-wide setting as a compatibility fallback.
+     */
+    private static void applySwordItems(Path assets) throws IOException {
+        List<ItemCatalog.Entry> swords = ItemCatalog.in(ItemCatalog.Category.SWORDS);
+        boolean hasIndividualSettings = swords.stream().anyMatch(entry -> CFG.containsKey(entry.configKey()));
+
+        if (!hasIndividualSettings) {
+            var legacy = art(0, get("look.0", 0));
+            if (legacy == null) return;
+            texture(assets, "sword", legacy);
+            for (String material : new String[]{"wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"}) {
+                item(assets, 0, material + "_sword", "sword", get("look.0", 0) == 0);
+            }
+            return;
+        }
+
+        for (ItemCatalog.Entry entry : swords) {
+            if (!CFG.containsKey(entry.configKey())) continue;
+            int choice = get(entry.configKey(), entry.defaultChoice());
+            // "Выкл" means restore the untouched vanilla item definition.
+            // "Своя" is wired in the gallery/import stage; don't substitute another
+            // sword's texture while that per-item asset path is not yet available.
+            if (choice == 2 || choice == 3) continue;
+            if (choice < 0 || choice > 1) continue;
+
+            String itemId = entry.registryId().substring(entry.registryId().indexOf(':') + 1);
+            String textureId = "sword_" + itemId;
+            BufferedImage image = art(0, choice);
+            if (image == null) continue;
+            texture(assets, textureId, image);
+            item(assets, 0, itemId, textureId, choice == 0);
+        }
+    }
+
     static void apply() {
         Minecraft mc = Minecraft.getInstance();
         try {
             Path root = pack(), assets = root.resolve("assets");
             wipe(root);
             write(root.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"Item Look\",\"min_format\":75,\"max_format\":75}}");
-            var sword = art(0, get("look.0", 0));
-            if (sword != null) {
-                texture(assets, "sword", sword);
-                for (String m : new String[]{"wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"})
-                    item(assets, 0, m + "_sword", "sword", get("look.0", 0) == 0);
-            }
+            applySwordItems(assets);
             var totem = art(1, get("look.1", 0));
             if (totem != null) {
                 texture(assets, "totem", totem);
