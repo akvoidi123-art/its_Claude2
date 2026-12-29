@@ -86,7 +86,7 @@ public final class ItemEditorScreen extends Screen {
         }
 
         List<ItemCatalog.Entry> entries = ItemCatalog.in(category);
-        int rowTop = 87, rowHeight = 53, visible = 5;
+        int rowTop = 87, rowHeight = 62, visible = 4;
         int maxScroll = Math.max(0, entries.size() - visible);
         scroll = Math.max(0, Math.min(scroll, maxScroll));
         g.enableScissor(18, 85, 622, 366);
@@ -171,7 +171,7 @@ public final class ItemEditorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        int maxScroll = Math.max(0, ItemCatalog.in(category).size() - 5);
+        int maxScroll = Math.max(0, ItemCatalog.in(category).size() - 4);
         if (verticalAmount < 0) scroll = Math.min(maxScroll, scroll + 1);
         else if (verticalAmount > 0) scroll = Math.max(0, scroll - 1);
         return true;
