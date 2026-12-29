@@ -18,7 +18,7 @@ public final class Effects {
  private static final Identifier DEATH_ID=Identifier.fromNamespaceAndPath("itemlook","death_aggressive");
  private static DynamicTexture mainTexture,rareTexture,deathTexture;
  private static long alertAt=-1,nextAlertAt,deathAt;
- private static boolean critical,wasDead,rareAlert;
+ private static boolean critical,wasDeathScreen,rareAlert;
  private static String deathLine;
  private static final String[] AGGRESSIVE={"ezz...","нищеброд...","лох...","нуб...","лошара...","бомж...","нищук...","голодранец...","слабак...","дно...","позор...","отброс..."};
  private static final String[] CALM={"ты сможешь!","не унывай!","бывает!","ещё одна попытка!","всё впереди!","держись!","не сдавайся!","почти получилось!","удачи в следующий раз!","верь в себя!"};
@@ -26,7 +26,7 @@ public final class Effects {
  private Effects(){}
 
  static void resetHealth(){alertAt=-1;nextAlertAt=0;critical=false;rareAlert=false;}
- static void resetDeath(){deathLine=null;deathAt=0;wasDead=false;}
+ static void resetDeath(){deathLine=null;deathAt=0;wasDeathScreen=false;}
  private static boolean deathFeatureEnabled(){ return ItemLook.get("effect.death",0)!=0; }
 
  static void tick(Minecraft mc){
@@ -36,15 +36,14 @@ public final class Effects {
 
   long now=System.currentTimeMillis();
   boolean deathScreen=mc.screen instanceof DeathScreen;
-  if(deathScreen&&!wasDead){
+  if(deathScreen&&!wasDeathScreen){
    int mode=ItemLook.get("effect.death",0);
    deathLine=mode==1?AGGRESSIVE[ThreadLocalRandom.current().nextInt(AGGRESSIVE.length)]
            :mode==2?CALM[ThreadLocalRandom.current().nextInt(CALM.length)]:null;
    deathAt=now;
   }
 
-  if(deathScreen||p.isDeadOrDying())wasDead=true;
-  else wasDead=false;
+  wasDeathScreen=deathScreen;
   if(deathLine!=null&&now-deathAt>=DEATH_SCREEN_MS)deathLine=null;
 
   if(ItemLook.get("effect.health",1)==0||mc.screen!=null||p.isDeadOrDying()){resetHealth();return;}
