@@ -62,7 +62,9 @@ public final class ImageLibrary {
             for (Path source : files.filter(Files::isRegularFile).toList()) {
                 String filename = source.getFileName().toString();
                 if (!isImage(filename)) continue;
-                Path target = uniqueTarget(name + "_" + filename);
+                Path target = root().resolve(name + "_" + filename).normalize();
+                if (!target.getParent().equals(root().normalize()))
+                    throw new IOException("Invalid legacy image filename");
                 if (!Files.exists(target)) Files.copy(source, target);
             }
         }
