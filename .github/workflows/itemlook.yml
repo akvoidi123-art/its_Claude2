@@ -36,3 +36,5 @@ jobs:
           JAR=$(ls itemlook/build/libs/itemlook-*.jar | grep -v sources | head -1)
           cp "$JAR" /tmp/itemlook-latest.jar
           gh release upload itemlook-latest /tmp/itemlook-latest.jar --clobber
+
+# Rebuild after connecting Liquid Glass menu textures.
