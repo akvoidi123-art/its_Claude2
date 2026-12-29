@@ -122,7 +122,7 @@ public final class ColorPickerScreen extends Screen {
         update();
     }
     private void saveAndClose() {
-        ItemLook.setPersistent(entry.colorKey(), rgb);
+        ItemLook.setPersistentAndApply(entry.colorKey(), rgb);
         minecraft.setScreen(parent);
     }
 
