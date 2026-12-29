@@ -430,18 +430,64 @@ public class ItemLook implements ClientModInitializer {
         }
     }
 
+    /**
+     * Build a potion liquid layer from the image assigned to this exact potion.
+     * The vanilla liquid sprite supplies the alpha silhouette, so the bottle
+     * overlay remains a separate vanilla layer in the generated model.
+     */
+    private static BufferedImage assignedPotionArt(ItemCatalog.Entry entry, String itemId, int tint) throws IOException {
+        Path file = ImageLibrary.assignedImage(entry);
+        if (file == null) return null;
+        List<BufferedImage> frames = readCustom(file);
+        if (frames.isEmpty()) return null;
+        BufferedImage vanillaMask = vanillaItemTexture(itemId);
+        int width = vanillaMask.getWidth(), height = vanillaMask.getHeight();
+        BufferedImage source = scale(frames.get(0), Math.max(width, height), false);
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+            int maskAlpha = vanillaMask.getRGB(x, y) >>> 24;
+            int pixel = source.getRGB(x, y);
+            int alpha = ((pixel >>> 24) * maskAlpha) / 255;
+            pixel = (pixel & 0x00FFFFFF) | (alpha << 24);
+            if (tint != 0xFFFFFF && alpha > 0) pixel = recolorPixel(pixel, tint);
+            out.setRGB(x, y, pixel);
+        }
+        return out;
+    }
+
+    private static int recolorPixel(int pixel, int tint) {
+        double tr = ((tint >> 16) & 255) / 255.0;
+        double tg = ((tint >> 8) & 255) / 255.0;
+        double tb = (tint & 255) / 255.0;
+        double r = ((pixel >> 16) & 255) / 255.0;
+        double g = ((pixel >> 8) & 255) / 255.0;
+        double b = (pixel & 255) / 255.0;
+        double luminance = Math.max(0.12, Math.min(1.0, .2126 * r + .7152 * g + .0722 * b));
+        double shade = .28 + luminance * .92;
+        return (pixel & 0xFF000000)
+                | ((int) Math.round(Math.min(1, tr * shade) * 255) << 16)
+                | ((int) Math.round(Math.min(1, tg * shade) * 255) << 8)
+                | (int) Math.round(Math.min(1, tb * shade) * 255);
+    }
+
     /** Apply per-item tint to tools, food and potion sprites without changing their silhouettes. */
     private static void applyColorItems(Path assets, ItemCatalog.Category category, int transformCategory) throws IOException {
         for (ItemCatalog.Entry entry : ItemCatalog.in(category)) {
             if (entry.editorKind() != ItemCatalog.EditorKind.COLOR
                     && entry.editorKind() != ItemCatalog.EditorKind.COLOR_AND_CHOICE) continue;
-            if (!CFG.containsKey(entry.colorKey())) continue;
+            boolean potion = category == ItemCatalog.Category.POTIONS;
+            int choice = get(entry.configKey(), entry.defaultChoice());
+            boolean useCustomPotion = potion && choice == 1;
+            if (!CFG.containsKey(entry.colorKey()) && !useCustomPotion) continue;
             int tint = get(entry.colorKey(), 0xFFFFFF) & 0xFFFFFF;
-            if (tint == 0xFFFFFF) continue;
+            if (tint == 0xFFFFFF && !useCustomPotion) continue;
             String itemId = entry.registryId().substring(entry.registryId().indexOf(':') + 1);
             try {
                 BufferedImage original = vanillaItemTexture(itemId);
-                BufferedImage tinted = recolor(original, tint);
+                BufferedImage tinted = useCustomPotion
+                        ? assignedPotionArt(entry, itemId, tint)
+                        : recolor(original, tint);
+                if (tinted == null) continue;
                 String textureId = "editor_" + itemId;
                 texture(assets, textureId, tinted);
                 if (category == ItemCatalog.Category.POTIONS) {
