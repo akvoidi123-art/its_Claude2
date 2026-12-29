@@ -80,7 +80,11 @@ public final class GalleryScreen extends Screen {
             g.fill(x, y, x + w, y + 1, 0xCCFFFFFF);
             g.fill(x, y + h - 1, x + w, y + h, (180 << 24) | accent);
         }
-        if (active) g.fill(x, y + h - 3, x + w, y + h, 0xFFFFFFFF);
+        if (active) {
+            int marker = style == 0 ? 0xFFFFFFFF : style == 1 ? 0xFF42E9FF : accent;
+            g.fill(x, y + h - 3, x + w, y + h, marker);
+            if (style == 1) g.fill(x, y + h - 5, x + Math.min(w, 22), y + h - 3, 0xFFFF4FCB);
+        }
     }
 
     private void centered(GuiGraphics g, String value, int x, int y, int color) {
