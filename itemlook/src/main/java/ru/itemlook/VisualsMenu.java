@@ -169,21 +169,27 @@ public final class VisualsMenu extends Screen {
         int center = CANVAS_W / 2;
 
         if (page.equals("home")) {
-            int titleY = (int) (112 - eased * 48 + bob);
-            label(g, "Plushki", center, titleY, a, 1);
-            label(g, "Visuals", center, titleY + 27, 0xFFFFFF, 1);
-            label(g, "v1.6.0", center, titleY + 51, 0xD9C6FF, .95f);
-            int y0 = 204;
+            int titleY = (int) (76 - eased * 28 + bob * .45f);
+            label(g, "Plushki", center, titleY, a, 1.65f);
+            label(g, "VISUALS", center, titleY + 25, 0xFFFFFF, 1);
+            label(g, "v1.6.0", center, titleY + 45, 0xD9C6FF, .9f);
+            int y0 = 112;
             for (int i = 0; i < HOME_BUTTONS.length; i++) {
                 final int n = i;
-                float appear = animations ? Math.max(0, Math.min(1, (elapsed(opened) * speedFactor() - 1.15f - i * .13f) / .32f)) : 1;
+                float appear = animations ? Math.max(0, Math.min(1, (elapsed(opened) * speedFactor() - 1.05f - i * .16f) / .42f)) : 1;
                 if (appear <= 0) continue;
-                int y = y0 + i * 47 + (int) ((1 - appear) * 13);
-                int w = 270, x = center - w / 2;
-                String[] buttonTextures = {"menu_play", "menu_settings", "menu_gallery", "menu_close"};
-                drawTexture(g, buttonTextures[i], x, y, w, 54);
-                label(g, HOME_BUTTONS[i], center, y + 27, 0xFFFFFF, 1);
-                hit(x, y, w, 54, () -> {
+                float settle = appear * appear * (3f - 2f * appear);
+                float drift = animations ? (float) Math.sin(t * 1.15f + i * .8f) * 1.15f : 0f;
+                int y = y0 + i * 79 + (int) ((1f - settle) * 12f + drift);
+                int w = 270, h = 70, x = center - w / 2;
+                if (i == 3) {
+                    panel(g, x, y, w, h, 0xFF651C2B, 0xFFFF536D);
+                    g.fill(x + 3, y + 3, x + w - 3, y + h - 3, alpha(0xFF2038, .18f));
+                } else {
+                    drawTexture(g, "panel_main", x, y, w, h);
+                }
+                label(g, HOME_BUTTONS[i], center, y + h / 2, 0xFFFFFF, 1.12f);
+                hit(x, y, w, h, () -> {
                     if (n == 0) minecraft.setScreen(new ItemEditorScreen());
                     else if (n == 1) changePage("settings");
                     else if (n == 2) changePage("about");
