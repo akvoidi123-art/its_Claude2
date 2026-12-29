@@ -428,21 +428,17 @@ public class ItemLook implements ClientModInitializer {
             int tint = get(entry.colorKey(), 0xFFFFFF) & 0xFFFFFF;
             if (tint == 0xFFFFFF) continue;
             String itemId = entry.registryId().substring(entry.registryId().indexOf(':') + 1);
-            BufferedImage original;
             try {
-                original = vanillaItemTexture(itemId);
-            } catch (IOException missingExactName) {
-                // Some Minecraft item IDs use a distinct texture path.
-                if (category == ItemCatalog.Category.POTIONS && itemId.equals("potion")) {
-                    original = vanillaItemTexture("potion");
-                } else {
-                    throw missingExactName;
-                }
+                BufferedImage original = vanillaItemTexture(itemId);
+                BufferedImage tinted = recolor(original, tint);
+                String textureId = "editor_" + itemId;
+                texture(assets, textureId, tinted);
+                item(assets, transformCategory, itemId, textureId, false);
+            } catch (IOException missingTexture) {
+                // One missing/renamed vanilla sprite must not prevent every other
+                // configured item and sound from being written into the resource pack.
+                System.err.println("[Plushki Visuals] Не удалось перекрасить " + itemId + ": " + missingTexture.getMessage());
             }
-            BufferedImage tinted = recolor(original, tint);
-            String textureId = "editor_" + itemId;
-            texture(assets, textureId, tinted);
-            item(assets, transformCategory, itemId, textureId, false);
         }
     }
 
