@@ -63,8 +63,7 @@ public final class GalleryScreen extends Screen {
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
     private void panel(GuiGraphics g, int x, int y, int w, int h, boolean active) {
         int style = Math.max(0, Math.min(2, ItemLook.get("visuals.style", 2)));
-        int accent = new int[]{0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70}
-                [Math.max(0, Math.min(6, ItemLook.get("visuals.color", 0)))];
+        int accent = ACCENT_COLORS[Math.max(0, Math.min(6, ItemLook.get("visuals.color", 0)))];
         if (style == 0) {
             g.fill(x, y, x + w, y + h, 0xE02B2B34);
             g.fill(x, y, x + w, y + 2, 0xFFB7B7C2);
