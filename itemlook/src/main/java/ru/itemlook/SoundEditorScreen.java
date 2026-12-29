@@ -16,6 +16,7 @@ public final class SoundEditorScreen extends Screen {
     private static final int W = 600, H = 390;
     private static final String[] KEYS = {"weapon", "food", "potion"};
     private static final String[] TITLES = {"Оружие", "Еда", "Зелья"};
+    private static final int[] ACCENT_COLORS = {0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70};
     private record Hit(int x, int y, int w, int h, Runnable action) { }
 
     private final Screen parent;
@@ -36,9 +37,8 @@ public final class SoundEditorScreen extends Screen {
     private void refresh() { sounds = ImageLibrary.sounds(); scroll = Math.min(scroll, Math.max(0, sounds.size() - 5)); }
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
     private int accent() {
-        int[] colors = {0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70};
-        int index = Math.max(0, Math.min(colors.length - 1, ItemLook.get("visuals.color", 0)));
-        return colors[index];
+        int index = Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.get("visuals.color", 0)));
+        return ACCENT_COLORS[index];
     }
     private void panel(GuiGraphics g, int x, int y, int w, int h, boolean active) {
         int style = Math.max(0, Math.min(2, ItemLook.get("visuals.style", 2)));
@@ -49,10 +49,14 @@ public final class SoundEditorScreen extends Screen {
             g.fill(x, y, x + w, y + h, 0xE5101424);
             g.fill(x, y, x + w, y + 1, 0xFFFF4FCB);
             g.fill(x + w - 1, y, x + w, y + h, 0xFF42E9FF);
+            g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, 0xFFFF4FCB);
         } else {
             g.fill(x, y, x + w, y + h, 0xB52B3550);
             g.fill(x, y, x + w, y + 1, 0xCCFFFFFF);
             g.fill(x, y + h - 1, x + w, y + h, (0xCC << 24) | accent());
+            g.fill(x + 3, y + 3, x + w - 3, y + 5, 0x22FFFFFF);
+            g.fill(x + 3, y + 5, x + w - 3, y + Math.min(h - 3, 9), 0x0FFFFFFF);
+            g.fill(x + 1, y + 2, x + 2, y + h - 2, 0x44FFFFFF);
         }
         if (active) g.fill(x, y + h - 3, x + w, y + h, 0xFF000000 | accent());
     }
