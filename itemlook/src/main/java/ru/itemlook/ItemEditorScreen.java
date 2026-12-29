@@ -3,6 +3,8 @@ package ru.itemlook;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -31,6 +33,14 @@ public final class ItemEditorScreen extends Screen {
 accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.get("visuals.color", 0)))];
     }
 
+    private static Identifier texture(String name) {
+        return Identifier.fromNamespaceAndPath("itemlook", "textures/gui/liquid_glass/" + name + ".png");
+    }
+
+    private void drawTexture(GuiGraphics g, String name, int x, int y, int w, int h) {
+        g.blit(RenderPipelines.GUI_TEXTURED, texture(name), x, y, 0, 0, w, h, w, h);
+    }
+
     private int color(int rgb, int a) { return (a << 24) | (rgb & 0xFFFFFF); }
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
     private void panel(GuiGraphics g, int x, int y, int w, int h, boolean selected) {
@@ -46,12 +56,10 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
             g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, color(accent, 230));
             g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, color(accent, 185));
         } else {
-            g.fill(x, y, x + w, y + h, 0xB52B3550);
-            g.fill(x, y, x + w, y + 1, 0xCCFFFFFF);
-            g.fill(x, y + h - 1, x + w, y + h, color(accent, 190));
-            g.fill(x + 3, y + 3, x + w - 3, y + 5, 0x22FFFFFF);
-            g.fill(x + 3, y + 5, x + w - 3, y + Math.min(h - 3, 9), 0x0FFFFFFF);
-            g.fill(x + 1, y + 2, x + 2, y + h - 2, 0x44FFFFFF);
+            String panelTexture = (w >= 600 && h >= 300) ? "panel_main" : "panel_item_preview";
+            drawTexture(g, panelTexture, x, y, w, h);
+            g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, color(accent, selected ? 235 : 95));
+            if (selected) g.fill(x + 2, y + h - 4, x + w - 2, y + h - 2, 0x44FFFFFF);
         }
         if (selected) g.fill(x, y + h - 3, x + w, y + h, color(accent, 255));
     }
@@ -92,7 +100,16 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
             int w = c == ItemCatalog.Category.POTIONS ? 79 : c == ItemCatalog.Category.OTHER ? 67 : 84;
             boolean active = category == c;
             panel(g, tabX, 49, w - 4, 27, active);
-            centered(g, c.title(), tabX + (w - 4) / 2, 62, active ? 0xFFFFFFFF : 0xFFD4D4E5);
+            String iconName = switch (c.name()) {
+                case "SWORDS" -> "category_swords";
+                case "TOOLS" -> "category_tools";
+                case "FOOD" -> "category_food";
+                case "POTIONS" -> "category_potions";
+                case "TOTEMS", "APPLES" -> "category_special";
+                default -> "category_armor";
+            };
+            drawTexture(g, iconName, tabX + 5, 54, 16, 16);
+            centered(g, c.title(), tabX + (w - 4) / 2 + 8, 62, active ? 0xFFFFFFFF : 0xFFD4D4E5);
             hit(tabX, 49, w - 4, 27, () -> { category = c; scroll = 0; });
             tabX += w;
         }
