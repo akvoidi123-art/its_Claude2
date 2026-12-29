@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -60,8 +60,8 @@ public final class VisualsMenu extends Screen {
     private void changePage(String next) { page = next; transition = System.nanoTime(); }
     private void save(String key, int value) { ItemLook.setPersistent("visuals." + key, value); }
 
-    private static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath("itemlook", "textures/gui/liquid_glass/" + name + ".png");
+    private static Identifier texture(String name) {
+        return Identifier.fromNamespaceAndPath("itemlook", "textures/gui/liquid_glass/" + name + ".png");
     }
 
     private void drawTexture(GuiGraphics g, String name, int x, int y, int w, int h) {
