@@ -245,6 +245,12 @@ public final class VisualsMenu extends Screen {
     }
 
     @Override
+    public void onClose() {
+        if (!page.equals("home")) changePage("home");
+        else super.onClose();
+    }
+
+    @Override
     public void removed() {
         // Persist visual preferences when the menu closes, including via Escape.
         ItemLook.save();
