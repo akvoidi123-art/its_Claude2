@@ -382,6 +382,70 @@ public class ItemLook implements ClientModInitializer {
         }
     }
 
+    /** Recolor an existing item sprite while preserving its alpha and light/dark detail. */
+    private static BufferedImage recolor(BufferedImage source, int tint) {
+        if ((tint & 0xFFFFFF) == 0xFFFFFF) return source;
+        double tr = ((tint >> 16) & 255) / 255.0;
+        double tg = ((tint >> 8) & 255) / 255.0;
+        double tb = (tint & 255) / 255.0;
+        BufferedImage out = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < source.getHeight(); y++) for (int x = 0; x < source.getWidth(); x++) {
+            int pixel = source.getRGB(x, y), alpha = pixel >>> 24;
+            if (alpha == 0) { out.setRGB(x, y, 0); continue; }
+            double r = ((pixel >> 16) & 255) / 255.0;
+            double g = ((pixel >> 8) & 255) / 255.0;
+            double b = (pixel & 255) / 255.0;
+            // Keep the source's luminance as the shading mask; the selected RGB
+            // determines the hue while highlights and shadows remain recognizable.
+            double luminance = Math.max(0.12, Math.min(1.0, .2126 * r + .7152 * g + .0722 * b));
+            double shade = .28 + luminance * .92;
+            int rr = (int) Math.round(Math.min(1, tr * shade) * 255);
+            int gg = (int) Math.round(Math.min(1, tg * shade) * 255);
+            int bb = (int) Math.round(Math.min(1, tb * shade) * 255);
+            out.setRGB(x, y, (alpha << 24) | (rr << 16) | (gg << 8) | bb);
+        }
+        return out;
+    }
+
+    /** Read a vanilla item sprite from Minecraft's active resource manager. */
+    private static BufferedImage vanillaItemTexture(String itemPath) throws IOException {
+        Identifier id = Identifier.fromNamespaceAndPath("minecraft", "textures/item/" + itemPath + ".png");
+        var resource = Minecraft.getInstance().getResourceManager().getResource(id)
+                .orElseThrow(() -> new IOException("Missing vanilla item texture: " + id));
+        try (InputStream in = resource.open()) {
+            BufferedImage image = ImageIO.read(in);
+            if (image == null) throw new IOException("Invalid vanilla item texture: " + id);
+            return image;
+        }
+    }
+
+    /** Apply per-item tint to tools, food and potion sprites without changing their silhouettes. */
+    private static void applyColorItems(Path assets, ItemCatalog.Category category, int transformCategory) throws IOException {
+        for (ItemCatalog.Entry entry : ItemCatalog.in(category)) {
+            if (entry.editorKind() != ItemCatalog.EditorKind.COLOR
+                    && entry.editorKind() != ItemCatalog.EditorKind.COLOR_AND_CHOICE) continue;
+            if (!CFG.containsKey(entry.colorKey())) continue;
+            int tint = get(entry.colorKey(), 0xFFFFFF) & 0xFFFFFF;
+            if (tint == 0xFFFFFF) continue;
+            String itemId = entry.registryId().substring(entry.registryId().indexOf(':') + 1);
+            BufferedImage original;
+            try {
+                original = vanillaItemTexture(itemId);
+            } catch (IOException missingExactName) {
+                // Some Minecraft item IDs use a distinct texture path.
+                if (category == ItemCatalog.Category.POTIONS && itemId.equals("potion")) {
+                    original = vanillaItemTexture("potion");
+                } else {
+                    throw missingExactName;
+                }
+            }
+            BufferedImage tinted = recolor(original, tint);
+            String textureId = "editor_" + itemId;
+            texture(assets, textureId, tinted);
+            item(assets, transformCategory, itemId, textureId, false);
+        }
+    }
+
     /**
      * Apply the new per-item sword choices when the user has configured at least one
      * individual sword. Unconfigured swords are deliberately left vanilla; this keeps
@@ -431,6 +495,9 @@ public class ItemLook implements ClientModInitializer {
             applySwordItems(assets);
             applyTotemItem(assets);
             applyAppleItems(assets);
+            applyColorItems(assets, ItemCatalog.Category.TOOLS, 0);
+            applyColorItems(assets, ItemCatalog.Category.FOOD, 2);
+            applyColorItems(assets, ItemCatalog.Category.POTIONS, 2);
             var events = new ArrayList<String>();
             for (int i = 0; i < CATS.length; i++) {
                 Path ogg = assets.resolve("itemlook/sounds/" + CATS[i] + ".ogg");
