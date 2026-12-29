@@ -44,7 +44,8 @@ public final class ImageLibrary {
                     "конвертируй видео в GIF, затем положи GIF в эту папку. MP4 напрямую\n" +
                     "не поддерживается. Для плавной работы лучше уменьшить разрешение\n" +
                     "и длительность GIF; мод ограничивает загрузку 60 кадрами.\n\n" +
-                    "Звуки для будущей библиотеки звуков помещай в config/itemlook/sounds/.\n");
+                    "Звуки для библиотеки помещай в config/itemlook/sounds/. Поддерживается только OGG Vorbis.\n" +
+                    "MP3, Opus и MP4 не поддерживаются; файлы проверяются перед добавлением.\n");
             }
             migrate(ItemLook.custom(0), root().resolve("legacy_sword_current.png"));
             migrate(ItemLook.custom(1), root().resolve("legacy_totem_current.png"));
