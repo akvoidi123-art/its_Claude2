@@ -54,6 +54,12 @@ public class ItemLook implements ClientModInitializer {
             dirty = false;
         }
     }
+    /** Persist an item appearance change and schedule one resource-pack rebuild. */
+    static void setPersistentAndApply(String k, int v) {
+        int previous = get(k, Integer.MIN_VALUE);
+        setPersistent(k, v);
+        if (previous != v) applyNow = true;
+    }
     static void setPersistent(String k, String value) {
         String previous = CFG.getProperty(k);
         if (!Objects.equals(previous, value)) {
