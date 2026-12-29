@@ -182,7 +182,7 @@ public final class ColorPickerScreen extends Screen {
             centered(g, "+", 514, y + 12, 0xFFFFFFFF);
             hit(493, y, 42, 24, () -> adjust(channel, 1));
             panel(g, 541, y, 42, 24, 0xFF30384D);
-            centered(g, "±10", 562, y + 12, 0xFFFFFFFF);
+            centered(g, "+10", 562, y + 12, 0xFFFFFFFF);
             hit(541, y, 42, 24, () -> adjust(channel, 10));
         }
 
