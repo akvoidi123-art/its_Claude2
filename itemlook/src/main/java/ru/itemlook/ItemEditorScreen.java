@@ -44,26 +44,17 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
     private int color(int rgb, int a) { return (a << 24) | (rgb & 0xFFFFFF); }
     private void hit(int x, int y, int w, int h, Runnable action) { hits.add(new Hit(x, y, w, h, action)); }
     private void panel(GuiGraphics g, int x, int y, int w, int h, boolean selected) {
-        int style = 2; // The test branch always renders the Liquid Glass editor.
-        if (style == 0) {
-            g.fill(x, y, x + w, y + h, 0xE02B2B34);
-            g.fill(x, y, x + w, y + 2, 0xFFB7B7C2);
-            g.fill(x, y + h - 2, x + w, y + h, 0xFF17171D);
-        } else if (style == 1) {
-            g.fill(x, y, x + w, y + h, 0xE5101424);
-            g.fill(x, y, x + w, y + 1, color(accent, 245));
-            g.fill(x + w - 1, y, x + w, y + h, 0xFF42E9FF);
-            g.fill(x + 3, y + h - 4, x + Math.min(w - 3, 20), y + h - 3, color(accent, 230));
-            g.fill(x + 3, y + h - 2, x + w - 3, y + h - 1, color(accent, 185));
-        } else {
-            String panelTexture = (h >= 45 && w >= 300) ? "panel_item_preview" : "panel_main";
-            drawTexture(g, panelTexture, x, y, w, h);
-            g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, color(accent, selected ? 235 : 95));
-            if (selected) g.fill(x + 2, y + h - 4, x + w - 2, y + h - 2, 0x44FFFFFF);
-        }
-        if (selected) g.fill(x, y + h - 3, x + w, y + h, color(accent, 255));
+        // Procedural glass surface: texture sprites are only used for icons, never stretched across controls.
+        int fill = selected ? 0xD52A4968 : 0xC8172A43;
+        g.fill(x, y, x + w, y + h, fill);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x55FFFFFF);
+        g.fill(x + 2, y + 3, x + w - 2, y + Math.min(h - 2, 7), 0x18FFFFFF);
+        g.fill(x, y, x + w, y + 1, selected ? color(accent, 245) : 0xAA9EDFFF);
+        g.fill(x, y + h - 1, x + w, y + h, selected ? 0xFF8BE8FF : 0x8866B9E8);
+        g.fill(x, y, x + 1, y + h, 0x88D9F5FF);
+        g.fill(x + w - 1, y, x + w, y + h, 0x8879DFFF);
+        if (selected) g.fill(x + 2, y + h - 4, x + w - 2, y + h - 2, color(accent, 150));
     }
-
     private void centered(GuiGraphics g, String text, int cx, int cy, int rgb) {
         g.drawString(font, text, cx - font.width(text) / 2, cy - font.lineHeight / 2, rgb);
     }
@@ -115,14 +106,14 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
         }
 
         List<ItemCatalog.Entry> entries = ItemCatalog.in(category);
-        int rowTop = 87, rowHeight = 62, visible = 4;
+        int rowTop = 87, rowHeight = 88, visible = 3;
         int maxScroll = Math.max(0, entries.size() - visible);
         scroll = Math.max(0, Math.min(scroll, maxScroll));
         g.enableScissor(18, 85, 622, 366);
         for (int i = scroll; i < Math.min(entries.size(), scroll + visible); i++) {
             ItemCatalog.Entry entry = entries.get(i);
             int y = rowTop + (i - scroll) * rowHeight;
-            panel(g, 18, y, 604, 56, false);
+            panel(g, 18, y, 604, 82, false);
             g.drawString(font, entry.title(), 29, y + 6, 0xFFFFFFFF);
             String id = entry.registryId();
             int selected = ItemLook.get(entry.configKey(), entry.defaultChoice());
@@ -139,15 +130,15 @@ accent = ACCENT_COLORS[Math.max(0, Math.min(ACCENT_COLORS.length - 1, ItemLook.g
             }
             if (!entry.choices().isEmpty()) {
                 int count = entry.choices().size();
-                int buttonW = Math.min(126, 570 / count);
-                int startX = 622 - count * (buttonW + 5);
+                int gap = 6;
+                int buttonW = (594 - gap * (count - 1)) / count;
                 for (int j = 0; j < count; j++) {
                     final int choice = j;
-                    int x = startX + j * (buttonW + 5);
+                    int x = 29 + j * (buttonW + gap);
                     boolean active = selected == j;
-                    panel(g, x, y + 25, buttonW, 25, active);
-                    centered(g, entry.choices().get(j), x + buttonW / 2, y + 37, active ? 0xFFFFFFFF : 0xFFD5D5E4);
-                    hit(x, y + 25, buttonW, 25, () -> ItemLook.setPersistentAndApply(entry.configKey(), choice));
+                    panel(g, x, y + 25, buttonW, 23, active);
+                    centered(g, entry.choices().get(j), x + buttonW / 2, y + 36, active ? 0xFFFFFFFF : 0xFFD5D5E4);
+                    hit(x, y + 25, buttonW, 23, () -> ItemLook.setPersistentAndApply(entry.configKey(), choice));
                 }
             }
             if (entry.editorKind() == ItemCatalog.EditorKind.COLOR
