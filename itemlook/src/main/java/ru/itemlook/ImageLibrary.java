@@ -4,36 +4,68 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Stream;
 
-/** User-managed image folders for sword, totem and GUI artwork. */
+/**
+ * Shared user image library. All newly imported images live directly in images/,
+ * independent of the item/category they are assigned to.
+ */
 public final class ImageLibrary {
+    private static final List<String> IMAGE_EXTENSIONS = List.of(".png", ".jpg", ".jpeg", ".gif");
+
     private ImageLibrary() { }
 
     public static Path root() { return ItemLook.dir().resolve("images"); }
+    public static Path soundsRoot() { return ItemLook.dir().resolve("sounds"); }
+
+    /** Legacy category folders are retained so existing user files are never moved or lost. */
     public static Path folder(String category) { return root().resolve(category); }
 
     public static void ensure() {
         try {
-            Files.createDirectories(folder("swords"));
-            Files.createDirectories(folder("totems"));
-            Files.createDirectories(folder("gui"));
+            Files.createDirectories(root());
+            Files.createDirectories(soundsRoot());
+            migrateLegacyFolder("swords");
+            migrateLegacyFolder("totems");
+            migrateLegacyFolder("gui");
             Path readme = root().resolve("README.txt");
             if (!Files.exists(readme)) {
                 Files.writeString(readme,
-                    "Plushki — пользовательские изображения\n\n" +
-                    "swords — изображения мечей (PNG/JPG/GIF)\n" +
-                    "totems — изображения тотемов (PNG/JPG/GIF)\n" +
-                    "gui — фоны интерфейсов (PNG/JPG)\n\n" +
-                    "Положи изображения в нужную папку, открой меню Plushki и нажми\n" +
-                    "«Выбрать фото из папки» для меча/тотема или «Добавить фото» в GUI.\n" +
-                    "Оригинальные файлы остаются в этих папках; выбранная картинка\n" +
-                    "копируется в активные настройки мода.\n");
+                    "Plushki Visuals — общая библиотека изображений\n\n" +
+                    "Клади PNG, JPG, JPEG или GIF прямо в эту папку: config/itemlook/images/\n" +
+                    "Одна картинка может использоваться для разных предметов.\n" +
+                    "Старые папки swords, totems и gui оставлены для совместимости.\n\n" +
+                    "Анимированные изображения поддерживаются в формате GIF.\n" +
+                    "Чтобы использовать MP4 как фон GUI или анимацию тотема, сначала\n" +
+                    "конвертируй видео в GIF, затем положи GIF в эту папку. MP4 напрямую\n" +
+                    "не поддерживается. Для плавной работы лучше уменьшить разрешение\n" +
+                    "и длительность GIF; мод ограничивает загрузку 60 кадрами.\n\n" +
+                    "Звуки для будущей библиотеки звуков помещай в config/itemlook/sounds/.\n");
             }
             migrate(ItemLook.custom(0), folder("swords").resolve("current.png"));
             migrate(ItemLook.custom(1), folder("totems").resolve("current.png"));
             for (String id : GuiSkins.IDS)
                 migrate(GuiSkins.path(id), folder("gui").resolve(id + ".png"));
-        } catch (IOException e) { e.printStackTrace(); }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void migrateLegacyFolder(String name) throws IOException {
+        Path legacy = folder(name);
+        if (!Files.isDirectory(legacy)) return;
+        try (Stream<Path> files = Files.list(legacy)) {
+            for (Path source : files.filter(Files::isRegularFile).toList()) {
+                String filename = source.getFileName().toString();
+                if (!isImage(filename)) continue;
+                Path target = uniqueTarget(name + "_" + filename);
+                if (!Files.exists(target)) Files.copy(source, target);
+            }
+        }
     }
 
     private static void migrate(Path oldFile, Path libraryFile) throws IOException {
@@ -41,13 +73,70 @@ public final class ImageLibrary {
             Files.copy(oldFile, libraryFile, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    public static Path importImage(Path source, String category) throws IOException {
-        Files.createDirectories(folder(category));
-        Path target = folder(category).resolve(source.getFileName()).normalize();
-        if (!target.getParent().equals(folder(category).normalize()))
+    private static boolean isImage(String filename) {
+        String lower = filename.toLowerCase(Locale.ROOT);
+        return IMAGE_EXTENSIONS.stream().anyMatch(lower::endsWith);
+    }
+
+    private static Path uniqueTarget(String filename) throws IOException {
+        Path candidate = root().resolve(filename).normalize();
+        if (!candidate.getParent().equals(root().normalize()))
             throw new IOException("Invalid image filename");
-        if (!source.toAbsolutePath().normalize().equals(target.toAbsolutePath().normalize()))
-            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+        if (!Files.exists(candidate)) return candidate;
+        String name = filename;
+        int dot = filename.lastIndexOf('.');
+        String stem = dot > 0 ? filename.substring(0, dot) : filename;
+        String ext = dot > 0 ? filename.substring(dot) : "";
+        for (int i = 2; ; i++) {
+            candidate = root().resolve(stem + "_" + i + ext);
+            if (!Files.exists(candidate)) return candidate;
+        }
+    }
+
+    /** List images in the shared root; legacy subfolders are not mixed into the gallery. */
+    public static List<Path> images() {
+        try (Stream<Path> files = Files.list(root())) {
+            return files.filter(Files::isRegularFile)
+                    .filter(path -> isImage(path.getFileName().toString()))
+                    .sorted(Comparator.comparing(path -> path.getFileName().toString().toLowerCase(Locale.ROOT)))
+                    .toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    /** Import an image into the common root without allowing path traversal. */
+    public static Path importImage(Path source) throws IOException {
+        if (source == null || !Files.isRegularFile(source) || !isImage(source.getFileName().toString()))
+            throw new IOException("Unsupported image file");
+        Files.createDirectories(root());
+        Path target = uniqueTarget(source.getFileName().toString());
+        Files.copy(source, target);
         return target;
+    }
+
+    /** Compatibility overload for old callers; imports now always use the shared root. */
+    public static Path importImage(Path source, String ignoredCategory) throws IOException {
+        return importImage(source);
+    }
+
+    /** Resolve an assigned library filename and reject paths outside images/. */
+    public static Path assignedImage(ItemCatalog.Entry entry) {
+        String filename = ItemLook.getString(entry.textureKey(), "");
+        if (filename.isBlank()) return null;
+        Path candidate = root().resolve(filename).normalize();
+        if (!candidate.getParent().equals(root().normalize()) || !Files.isRegularFile(candidate)
+                || !isImage(candidate.getFileName().toString())) return null;
+        return candidate;
+    }
+
+    /** Store only a filename, never an absolute path, so config remains portable. */
+    public static void assign(ItemCatalog.Entry entry, Path libraryImage) throws IOException {
+        if (entry == null || libraryImage == null) throw new IOException("Missing item or image");
+        Path normalized = libraryImage.toAbsolutePath().normalize();
+        if (!normalized.getParent().equals(root().toAbsolutePath().normalize())
+                || !Files.isRegularFile(normalized) || !isImage(normalized.getFileName().toString()))
+            throw new IOException("Image must be inside the shared Plushki library");
+        ItemLook.setPersistent(entry.textureKey(), normalized.getFileName().toString());
     }
 }
