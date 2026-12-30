@@ -69,7 +69,7 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.waitTicks(30);
             ctx.takeScreenshot("home");
             ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).openEditor(0));
-            String[] names = {"swords", "tools", "apples", "food", "totems", "potions", "sounds", "effects", "gui"};
+            String[] names = {"swords", "tools", "apples", "food", "totems", "potions", "armor", "sounds", "effects", "gui"};
             for (int i = 0; i < names.length; i++) {
                 int tab = i;
                 ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).showTab(tab));
@@ -138,6 +138,60 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).testDome());
             ctx.waitTicks(15);
             ctx.takeScreenshot("gallery_sounds_dome");
+
+            // a photo without an ending in a subfolder and one in a format that cannot be shown
+            ctx.runOnClient(mc -> {
+                try {
+                    var sub = ImageLibrary.images().resolve("sub");
+                    java.nio.file.Files.createDirectories(sub);
+                    javax.imageio.ImageIO.write(Art.res("whip.png"), "png", sub.resolve("photo").toFile());
+                    java.nio.file.Files.writeString(ImageLibrary.images().resolve("phone.heic"), "not a picture");
+                } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+                ((PlushkiScreen) mc.screen).testPicker("image", "x");
+                if (ImageLibrary.imageFiles().size() != 2) throw new AssertionError("gallery " + ImageLibrary.imageFiles());
+            });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("gallery_refresh");
+
+            // themes, toys, settings, coloured armour and potion outline
+            ctx.runOnClient(mc -> {
+                ItemLook.set("visuals.theme", 1);
+                for (int i = 0; i < Theme.TOYS.length; i++) ItemLook.set("visuals.toy." + i, 1);
+                mc.setScreen(new PlushkiScreen());
+            });
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("intro");
+            ctx.waitTicks(40);
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).testSide("settings"));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("winter_settings");
+            for (int theme : new int[]{2, 3, 4}) {
+                ctx.runOnClient(mc -> ItemLook.set("visuals.theme", theme));
+                ctx.waitTicks(20);
+                ctx.takeScreenshot("theme_" + theme);
+            }
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                for (ItemCatalog.Entry e : ItemCatalog.in(ItemCatalog.Category.ARMOR))
+                    ItemLook.set(e.colorKey(), e.item().endsWith("chestplate") ? 0xF23A3A : e.item().endsWith("helmet") ? 0x45C878 : 0x438BFF);
+                for (ItemCatalog.Entry e : ItemCatalog.in(ItemCatalog.Category.POTIONS)) {
+                    ItemLook.CFG.remove(e.lookKey());
+                    ItemLook.set(e.colorKey(), 0xFFE04A);
+                }
+                ItemLook.applyNow = true;
+            });
+            ctx.waitTicks(200);
+            server.runCommand("kill @e[type=!player]");
+            server.runCommand("clear @a");
+            server.runCommand("item replace entity @a armor.head with minecraft:diamond_helmet");
+            server.runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate");
+            server.runCommand("item replace entity @a armor.legs with minecraft:leather_leggings");
+            server.runCommand("item replace entity @a armor.feet with minecraft:diamond_boots");
+            server.runCommand("item replace entity @a hotbar.0 with minecraft:potion[minecraft:potion_contents={potion:\"minecraft:healing\"}]");
+            server.runCommand("item replace entity @a hotbar.1 with minecraft:diamond_chestplate");
+            ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+            ctx.waitTicks(40);
+            ctx.takeScreenshot("armor_worn");
         }
     }
 

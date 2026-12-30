@@ -9,7 +9,7 @@ public final class ItemCatalog {
 
     public enum Category {
         SWORDS("Мечи", "sword"), TOOLS("Инструменты", "tool"), APPLES("Яблоки", "apple"),
-        FOOD("Еда", "food"), TOTEMS("Тотемы", "totem"), POTIONS("Зелья", "potion");
+        FOOD("Еда", "food"), TOTEMS("Тотемы", "totem"), POTIONS("Зелья", "potion"), ARMOR("Броня", "armor");
 
         final String title, key;
         Category(String title, String key) { this.title = title; this.key = key; }
@@ -62,6 +62,17 @@ public final class ItemCatalog {
                 "totem_of_undying", "Тотем бессмертия");
         add(Category.POTIONS, List.of(VANILLA, CUSTOM),
                 "potion", "Зелье", "splash_potion", "Взрывное зелье", "lingering_potion", "Туманное зелье");
+        String[][] sets = {{"netherite", "Незеритов"}, {"diamond", "Алмазн"}, {"iron", "Железн"}, {"copper", "Медн"},
+                {"golden", "Золот"}, {"chainmail", "Кольчужн"}, {"leather", "Кожан"}};
+        for (String[] m : sets) {
+            boolean soft = m[0].equals("golden");
+            add(Category.ARMOR, List.of(VANILLA),
+                    m[0] + "_helmet", m[1] + (soft ? "ой" : "ый") + " шлем",
+                    m[0] + "_chestplate", m[1] + (soft ? "ой" : "ый") + " нагрудник",
+                    m[0] + "_leggings", m[1] + "ые поножи",
+                    m[0] + "_boots", m[1] + "ые ботинки");
+        }
+        add(Category.ARMOR, List.of(VANILLA), "turtle_helmet", "Черепаший панцирь");
     }
 
     static List<Entry> all() { return ENTRIES; }

@@ -34,12 +34,12 @@ public final class PlushkiScreen extends Screen {
     private static final int[] ACCENTS = {0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70};
     private static final int[] SWATCHES = {0xFFFFFF, 0x9B4DFF, 0xD94DD9, 0xFF4F79, 0xF23A3A, 0xFF9A42,
             0xFFE04A, 0x45C878, 0x32C7D9, 0x438BFF, 0x9FC8FF, 0x555560};
-    private static final String[] TABS = {"Мечи", "Инструменты", "Яблоки", "Еда", "Тотемы", "Зелья", "Звуки", "Эффекты", "Интерфейс"};
+    private static final String[] TABS = {"Мечи", "Инструменты", "Яблоки", "Еда", "Тотемы", "Зелья", "Броня", "Звуки", "Эффекты", "Интерфейс"};
     private static final String[] TAB_ICONS = {"diamond_sword", "diamond_pickaxe", "apple", "bread", "totem_of_undying",
-            "potion", "note_block", "nether_star", "chest"};
-    private static final int SOUNDS = 6, EFFECTS = 7, GUI = 8;
+            "potion", "diamond_chestplate", "note_block", "nether_star", "chest"};
+    private static final int SOUNDS = 7, EFFECTS = 8, GUI = 9;
 
-    private record Hit(int x, int y, int w, int h, Runnable action) { }
+    private record Hit(int x, int y, int w, int h, String key, Runnable action) { }
     private record Slider(int x, int y, int w, int min, int max, IntConsumer set) { }
     private record Thumb(Identifier id, int w, int h) { }
 
@@ -55,11 +55,14 @@ public final class PlushkiScreen extends Screen {
     private String picker = "", pickerKey = "";    // picker: "", "image", "sound"
     private Runnable afterPick = () -> { };
     private List<Path> files = List.of();
+    private List<String> rejected = List.of();
     private Slider dragging;
     private String toast = "";
     private long toastAt, domeAt, pressedAt;
     private final long opened = System.nanoTime();
     private float scale = 1, ox, oy;
+    private double mx, my;
+    private long homeAt = System.nanoTime(), editAt, tabAt, pickerAt, sideAt;
 
     public PlushkiScreen() { super(Component.literal("Plushki Visuals")); }
 
@@ -72,11 +75,23 @@ public final class PlushkiScreen extends Screen {
     private void put(String k, Object v) { draft.setProperty(k, "" + v); confirmClose = false; }
     private boolean changed() { return editor && !draft.equals(ItemLook.CFG); }
     private void say(String s) { toast = s; toastAt = System.nanoTime(); }
-    private void hit(int x, int y, int w, int h, Runnable r) { hits.add(new Hit(x, y, w, h, r)); }
+    private void hit(int x, int y, int w, int h, Runnable r) { hits.add(new Hit(x, y, w, h, x + ":" + y + ":" + w, r)); }
+
+    private boolean over(int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+
+    /** a glass element that grows and lights up under the mouse and squeezes when clicked; close with Anim.pop */
+    private float card(GuiGraphics g, int x, int y, int w, int h, int r, boolean active, float grow) {
+        String key = x + ":" + y + ":" + w;
+        float hover = Anim.hover(key, over(x, y, w, h));
+        Anim.push(g, x + w / 2f, y + h / 2f, (1 + grow * hover) * Anim.squish(key));
+        Ui.glass(g, x, y, w, h, r, accent(), Math.max(active ? 1 : 0, hover * .65f));
+        return hover;
+    }
 
     private void button(GuiGraphics g, String label, int x, int y, int w, int h, boolean active, Runnable r) {
-        Ui.glass(g, x, y, w, h, 7, accent(), active);
+        card(g, x, y, w, h, Math.min(14, h / 2), active, w > 180 ? .035f : .08f);
         Ui.center(g, Ui.fit(label, w - 6), x + w / 2, y + h / 2, 0xFFFFFFFF);
+        Anim.pop(g);
         hit(x, y, w, h, r);
     }
 
@@ -121,7 +136,7 @@ public final class PlushkiScreen extends Screen {
     }
 
     private Thumb fileThumb(Path f) {
-        return thumb("file:" + f.getFileName(), () -> {
+        return thumb("file:" + f, () -> {
             try { return ImageIO.read(f.toFile()); } catch (java.io.IOException e) { return null; }
         });
     }
@@ -146,12 +161,14 @@ public final class PlushkiScreen extends Screen {
     // ---------- test access ----------
     void testPicker(String kind, String key) { openPicker(kind, key, () -> { }); }
     void testDome() { domeAt = System.nanoTime(); }
+    void testSide(String which) { side = which; sideAt = System.nanoTime(); }
 
     // ---------- actions ----------
     void openEditor(int openTab) {
         draft = new Properties();
         draft.putAll(ItemLook.CFG);
         editor = true;
+        editAt = System.nanoTime();
         side = "";
         showTab(openTab);
     }
@@ -160,6 +177,7 @@ public final class PlushkiScreen extends Screen {
         tab = next;
         scroll = 0;
         picker = "";
+        tabAt = System.nanoTime();
         if (tab < SOUNDS) select(ItemCatalog.in(ItemCatalog.Category.values()[tab]).get(0));
     }
 
@@ -186,13 +204,16 @@ public final class PlushkiScreen extends Screen {
         pickerKey = key;
         afterPick = after;
         pickerPage = 0;
+        pickerAt = System.nanoTime();
         refreshFiles();
     }
 
     private void refreshFiles() {
         releaseThumbs();
         ImageLibrary.ensure();
-        files = picker.equals("sound") ? ImageLibrary.soundFiles() : ImageLibrary.imageFiles();
+        boolean sound = picker.equals("sound");
+        files = sound ? ImageLibrary.soundFiles() : ImageLibrary.imageFiles();
+        rejected = ImageLibrary.unsupported(sound);
     }
 
     private void openFolder() {
@@ -239,7 +260,7 @@ public final class PlushkiScreen extends Screen {
         else if (changed() && !confirmClose) {
             confirmClose = true;
             say("Изменения не применены. Закрой ещё раз, чтобы выйти без них");
-        } else if (editor) { editor = false; confirmClose = false; }
+        } else if (editor) { editor = false; confirmClose = false; homeAt = System.nanoTime(); }
         else if (!side.isEmpty()) side = "";
         else super.onClose();
     }
@@ -249,88 +270,167 @@ public final class PlushkiScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         hits.clear();
         sliders.clear();
+        Anim.frame();
         scale = Math.max(.01f, Math.min(width / (float) W, height / (float) H));
-        float intro = animations() ? Math.min(1, since(opened) / .25f) : 1;
         ox = (width - W * scale) / 2f;
-        oy = (height - H * scale) / 2f + (1 - intro) * (1 - intro) * 14;
-        g.fill(0, 0, width, height, 0x660A0618);
+        oy = (height - H * scale) / 2f;
+        mx = (mouseX - ox) / scale;
+        my = (mouseY - oy) / scale;
+        Ui.pixel = scale * (float) minecraft.getWindow().getGuiScale();
+        g.fill(0, 0, width, height, 0x880A0618);
         g.pose().pushMatrix();
         g.pose().translate(ox, oy);
         g.pose().scale(scale, scale);
+        float time = since(opened);
+        Theme.lights(g, time);
+        Theme.particles(g, time);
         if (editor) editorPage(g); else homePage(g);
+        Theme.decor(g, time);
         dome(g);
+        Theme.toys(g);
         if (!toast.isEmpty() && since(toastAt) < 3.5f) {
-            int w = Ui.width(toast) + 20;
-            Ui.glass(g, (W - w) / 2, 2, w, 18, 8, accent(), true);
-            Ui.center(g, toast, W / 2, 11, 0xFFFFFFFF);
+            int w = Ui.width(toast) + 24;
+            float in = Anim.back(Anim.at(toastAt, 0, .35f));
+            int y = (int) (-20 + 24 * in);
+            Ui.glass(g, (W - w) / 2, y, w, 18, 9, accent(), 1);
+            Ui.center(g, toast, W / 2, y + 9, 0xFFFFFFFF);
         }
         g.pose().popMatrix();
     }
 
     private void homePage(GuiGraphics g) {
-        int cx = side.isEmpty() ? W / 2 : 230;
-        float bob = animations() ? (float) Math.sin(since(opened) * 1.4f) * 2 : 0;
-        Ui.title(g, "Plushki", cx, (int) (52 + bob), 5.5f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .25), 1));
-        Ui.center(g, "visuals v" + version(), cx, (int) (84 + bob), 0xFFE3D6FF);
+        boolean settings = side.equals("settings"), wide = !side.isEmpty();
+        int cx = wide ? 168 : W / 2;
+        float bob = Anim.on() ? (float) Math.sin(since(opened) * 1.4f) * 2 : 0;
+        // buttons are drawn first, so that they come out from under the title
         String[] labels = {"▶  Открыть меню", "⚙  Настройки", "ⓘ  О моде", "Закрыть"};
         for (int i = 0; i < 4; i++) {
             final int n = i;
-            button(g, labels[i], cx - 115, 108 + i * 46, 230, 36, i == 0, () -> {
+            float t = Anim.at(homeAt, .45f + i * .14f, .75f);
+            if (t <= 0) continue;
+            float k = Anim.elastic(t);
+            int y = 108 + i * 46;
+            g.pose().pushMatrix();
+            g.pose().translate(0, (78 - y) * (1 - k));
+            Anim.push(g, cx, y + 18, Math.min(1.08f, .35f + .65f * k));
+            button(g, labels[i], cx - 115, y, 230, 36, i == 0, () -> {
                 if (n == 0) openEditor(0);
-                else if (n == 1) side = side.equals("settings") ? "" : "settings";
-                else if (n == 2) side = side.equals("about") ? "" : "about";
-                else super.onClose();
+                else if (n == 3) super.onClose();
+                else {
+                    String next = n == 1 ? "settings" : "about";
+                    side = side.equals(next) ? "" : next;
+                    sideAt = System.nanoTime();
+                }
             });
+            Anim.pop(g);
+            g.pose().popMatrix();
         }
-        if (side.isEmpty()) return;
-        Ui.glass(g, 410, 70, 214, 250, 10, accent(), false);
-        Ui.text(g, side.equals("settings") ? "Настройки" : "О моде", 424, 88, 0xFFFFFFFF);
-        button(g, "✕", 594, 78, 22, 20, false, () -> side = "");
-        if (side.equals("settings")) {
-            Ui.text(g, "Цвет меню", 424, 120, 0xFFD9CCFF);
-            for (int i = 0; i < ACCENTS.length; i++) {
-                final int n = i;
-                int x = 424 + i * 26;
-                if (ItemLook.get("visuals.color", 0) == i) Ui.round(g, x - 2, 130, 22, 22, 11, 0xFFFFFFFF);
-                Ui.round(g, x, 132, 18, 18, 9, Ui.argb(ACCENTS[i], 1));
-                hit(x, 132, 18, 18, () -> { ItemLook.set("visuals.color", n); ItemLook.save(); });
-            }
-            button(g, animations() ? "Анимации: вкл" : "Анимации: выкл", 424, 170, 186, 28, animations(), () -> {
-                ItemLook.set("visuals.animations", animations() ? 0 : 1);
+        float title = Anim.at(homeAt, 0, .5f);
+        if (title > 0) {
+            Anim.push(g, cx, 52, Anim.back(title));
+            Ui.title(g, "Plushki", cx, (int) (52 + bob), 5.5f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .3), 1));
+            Anim.pop(g);
+        }
+        float ver = Anim.at(homeAt, .3f, .4f);
+        if (ver > .05f) Ui.center(g, "visuals v" + version(), cx, (int) (84 + bob + 8 * (1 - Anim.out(ver))), Ui.argb(0xE3D6FF, ver));
+        if (!wide) return;
+        float in = Anim.back(Anim.at(sideAt, 0, .45f));
+        g.pose().pushMatrix();
+        g.pose().translate((1 - in) * 320, 0);
+        Ui.glass(g, 322, 22, 304, 320, 18, accent(), 0);
+        Ui.text(g, settings ? "Настройки" : "О моде", 338, 40, 0xFFFFFFFF);
+        button(g, "✕", 592, 30, 24, 22, false, () -> side = "");
+        if (settings) settingsPanel(g);
+        else {
+            String[] about = {"Внешний вид мечей, инструментов,", "еды, тотема, зелий и брони.",
+                    "Свои картинки и звуки из галереи.", "Эффекты здоровья и смерти.",
+                    "Фоны окон инвентаря.", "Темы меню и игрушки.", "", "Открыть меню: правый Shift"};
+            for (int i = 0; i < about.length; i++) Ui.text(g, about[i], 338, 72 + i * 19, 0xFFE8E0FF);
+        }
+        g.pose().popMatrix();
+    }
+
+    private void toggle(GuiGraphics g, String label, String key, boolean on, int x, int y, int w) {
+        button(g, (on ? "✔ " : "") + label, x, y, w, 22, on, () -> {
+            ItemLook.set(key, on ? 0 : 1);
+            ItemLook.save();
+        });
+    }
+
+    private void settingsPanel(GuiGraphics g) {
+        int t = Theme.current();
+        Ui.text(g, "Тема", 338, 62, 0xFFD9CCFF);
+        for (int i = 0; i < Theme.NAMES.length; i++) {
+            final int n = i;
+            button(g, Theme.NAMES[i], 336 + i * 56, 70, 53, 22, t == i, () -> {
+                ItemLook.set("visuals.theme", n);
                 ItemLook.save();
             });
-        } else {
-            String[] about = {"Внешний вид мечей, инструментов,", "еды, тотема и зелий.",
-                    "Свои картинки и звуки из галереи.", "Эффекты здоровья и смерти.",
-                    "Фоны окон инвентаря.", "", "Открыть меню: правый Shift"};
-            for (int i = 0; i < about.length; i++) Ui.text(g, about[i], 424, 120 + i * 18, 0xFFE8E0FF);
+        }
+        toggle(g, Theme.PARTICLES[t], "visuals.fx." + t, Theme.particlesOn(t), 336, 98, 136);
+        toggle(g, Theme.DECOR[t], "visuals.deco." + t, Theme.decorOn(t), 476, 98, 137);
+        toggle(g, "Фонарики", "visuals.lights", Theme.lightsOn(), 336, 124, 136);
+        toggle(g, "Анимации", "visuals.animations", Anim.on(), 476, 124, 137);
+        Ui.text(g, "Игрушки (их можно кидать)", 338, 160, 0xFFD9CCFF);
+        for (int i = 0; i < Theme.TOYS.length; i++)
+            toggle(g, Theme.TOYS[i], "visuals.toy." + i, Theme.toyOn(i), 336 + (i % 2) * 140, 169 + (i / 2) * 26, i % 2 == 0 ? 136 : 137);
+        Ui.text(g, "Цвет меню", 338, 262, 0xFFD9CCFF);
+        for (int i = 0; i < ACCENTS.length; i++) {
+            final int n = i;
+            int x = 338 + i * 34;
+            float hover = Anim.hover("accent" + i, over(x, 273, 22, 22));
+            Anim.push(g, x + 11, 284, 1 + .2f * hover);
+            if (ItemLook.get("visuals.color", 0) == i) Ui.round(g, x - 2, 271, 26, 26, 13, 0xFFFFFFFF);
+            Ui.round(g, x, 273, 22, 22, 11, Ui.argb(ACCENTS[i], 1));
+            Anim.pop(g);
+            hit(x, 273, 22, 22, () -> { ItemLook.set("visuals.color", n); ItemLook.save(); });
         }
     }
 
     private void editorPage(GuiGraphics g) {
-        Ui.title(g, "Plushki", 58, 18, 2.6f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .25), 1));
+        float in = Anim.at(editAt, 0, .45f);
+        Anim.push(g, 58, 18, Anim.back(in));
+        Ui.title(g, "Plushki", 58, 18, 2.6f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .3), 1));
         Ui.text(g, "visuals v" + version(), 24, 38, 0xFFE3D6FF);
+        Anim.pop(g);
         button(g, "✕", 600, 10, 28, 26, false, this::onClose);
-        Ui.glass(g, 10, 46, 620, 268, 12, accent(), false);
+        g.pose().pushMatrix();
+        g.pose().translate(0, (1 - Anim.back(in)) * 40);
+        Ui.glass(g, 10, 46, 620, 268, 18, accent(), 0);
+        g.pose().popMatrix();
         for (int i = 0; i < TABS.length; i++) {
             final int n = i;
-            int y = 52 + i * 29;
-            Ui.glass(g, 16, y, 108, 26, 7, accent(), tab == i);
-            item(g, TAB_ICONS[i], 21, y + 5, 1);
-            Ui.text(g, TABS[i], 42, y + 13, 0xFFFFFFFF);
-            hit(16, y, 108, 26, () -> showTab(n));
+            int y = 51 + i * 26;
+            g.pose().pushMatrix();
+            g.pose().translate((1 - Anim.back(Anim.at(editAt, .05f + i * .035f, .4f))) * -150, 0);
+            float hover = card(g, 16, y, 108, 24, 12, tab == i, .04f);
+            item(g, TAB_ICONS[i], 22 + (int) (hover * 2), y + 4, 1);
+            Ui.text(g, TABS[i], 43 + (int) (hover * 3), y + 12, 0xFFFFFFFF);
+            Anim.pop(g);
+            g.pose().popMatrix();
+            hit(16, y, 108, 24, () -> showTab(n));
         }
+        // the content slides in after every change of page
+        float page = Anim.at(picker.isEmpty() ? tabAt : pickerAt, 0, .4f);
+        g.pose().pushMatrix();
+        g.pose().translate((1 - Anim.back(page)) * 46, 0);
         if (!picker.isEmpty()) pickerPanel(g);
         else if (tab < SOUNDS) itemsPanel(g);
         else if (tab == SOUNDS) soundsPanel(g);
         else if (tab == EFFECTS) effectsPanel(g);
         else guiPanel(g);
+        g.pose().popMatrix();
 
-        Ui.glass(g, 10, 320, 620, 34, 10, accent(), false);
+        g.pose().pushMatrix();
+        g.pose().translate(0, (1 - Anim.back(Anim.at(editAt, .15f, .45f))) * 60);
+        Ui.glass(g, 10, 320, 620, 34, 17, accent(), 0);
         String hint = changed() ? "Есть изменения: нажми «Применить»"
                 : tab < SOUNDS ? "Выбери предмет и настрой его вид" : "Файлы можно перетаскивать прямо в окно игры";
-        Ui.text(g, hint, 24, 337, changed() ? 0xFFFFD98A : 0xFFD9CCFF);
-        button(g, "✔  Применить", 500, 324, 124, 26, changed(), this::apply);
+        Ui.text(g, hint, 26, 337, changed() ? 0xFFFFD98A : 0xFFD9CCFF);
+        Anim.push(g, 562, 337, changed() && Anim.on() ? 1 + .035f * (float) Math.sin(since(opened) * 6) : 1);
+        button(g, "✔  Применить", 500, 324, 122, 26, changed(), this::apply);
+        Anim.pop(g);
+        g.pose().popMatrix();
     }
 
     private void itemsPanel(GuiGraphics g) {
@@ -339,7 +439,10 @@ public final class PlushkiScreen extends Screen {
         for (int i = scroll; i < Math.min(entries.size(), scroll + ROWS); i++) {
             ItemCatalog.Entry e = entries.get(i);
             int y = 52 + (i - scroll) * 52;
-            Ui.glass(g, 130, y, 314, 48, 9, accent(), false);
+            g.pose().pushMatrix();
+            g.pose().translate((1 - Anim.back(Anim.at(tabAt, (i - scroll) * .06f, .35f))) * 60, 0);
+            float hover = Anim.hover("row" + i, over(130, y, 314, 48));
+            Ui.glass(g, 130, y, 314, 48, 15, accent(), hover * .3f);
             if (e == selected) Ui.round(g, 133, y + 8, 3, 32, 1, Ui.argb(accent(), 1));
             hit(130, y, 314, 48, () -> select(e));
             item(g, e.item(), 141, y + 8, 2);
@@ -354,9 +457,10 @@ public final class PlushkiScreen extends Screen {
             for (int j = 0; j < count; j++) {
                 ItemCatalog.Choice c = e.choices().get(j);
                 int x = 441 - (count - j) * 43;
-                Ui.glass(g, x, y + 4, 40, 40, 7, accent(), look.equals(c.id()));
+                card(g, x, y + 4, 40, 40, 12, look.equals(c.id()), .12f);
                 preview(g, e, c.id(), x + 8, y + 6);
                 Ui.small(g, c.label(), x + 20, y + 36, 37, 0xFFFFFFFF);
+                Anim.pop(g);
                 hit(x, y + 4, 40, 40, () -> {
                     select(e);
                     if (!c.id().equals("custom")) { put(e.lookKey(), c.id()); return; }
@@ -366,6 +470,7 @@ public final class PlushkiScreen extends Screen {
                     else put(e.lookKey(), "custom");
                 });
             }
+            g.pose().popMatrix();
         }
         if (entries.size() > ROWS) {
             int thumbH = Math.max(24, 256 * ROWS / entries.size());
@@ -409,9 +514,11 @@ public final class PlushkiScreen extends Screen {
     /** colour and position of the selected item */
     private void sidePanel(GuiGraphics g) {
         ItemCatalog.Entry e = selected;
-        Ui.glass(g, 456, 52, 168, 256, 9, accent(), false);
-        button(g, "Цвет", 462, 57, 76, 18, !positionTab, () -> positionTab = false);
-        button(g, "Положение", 542, 57, 76, 18, positionTab, () -> positionTab = true);
+        Ui.glass(g, 456, 52, 168, 256, 15, accent(), 0);
+        boolean armor = e.category() == ItemCatalog.Category.ARMOR;
+        if (armor) positionTab = false;
+        button(g, "Цвет", 462, 57, armor ? 156 : 76, 18, !positionTab, () -> positionTab = false);
+        if (!armor) button(g, "Положение", 542, 57, 76, 18, positionTab, () -> positionTab = true);
         Ui.center(g, Ui.fit(e.title(), 156), 540, 85, 0xFFE8E0FF);
         if (positionTab) {
             String[][] rows = {{"size", "Размер"}, {"x", "Вправо / влево"}, {"y", "Вверх / вниз"}, {"z", "Ближе / дальше"}};
@@ -460,7 +567,9 @@ public final class PlushkiScreen extends Screen {
             hit(x, y, 18, 14, () -> { put(e.colorKey(), c); select(e); });
         }
         button(g, "Без цвета", 466, 248, 148, 20, color == 0xFFFFFF, () -> { put(e.colorKey(), 0xFFFFFF); select(e); });
-        button(g, "Этот цвет всему разделу", 466, 280, 148, 22, false, () -> {
+        if (e.category() == ItemCatalog.Category.POTIONS) Ui.small(g, "красится только окантовка", 540, 274, 156, 0xFFC9B8F0);
+        if (armor) Ui.small(g, "значок и броня на игроке", 540, 274, 156, 0xFFC9B8F0);
+        button(g, "Этот цвет всему разделу", 466, 282, 148, 22, false, () -> {
             for (ItemCatalog.Entry other : ItemCatalog.in(e.category())) put(other.colorKey(), color);
             say("Цвет задан всему разделу");
         });
@@ -473,7 +582,7 @@ public final class PlushkiScreen extends Screen {
             String id = Sounds.IDS[i], modeKey = "sound." + id + ".mode", fileKey = "sound." + id + ".file";
             boolean builtIn = Sounds.BUILT_IN[i].length > 0;
             int mode = d(modeKey, builtIn ? Sounds.MOD : Sounds.OFF);
-            Ui.glass(g, 130, y, 494, 26, 7, accent(), false);
+            Ui.glass(g, 130, y, 494, 26, 13, accent(), 0);
             Ui.text(g, Sounds.TITLES[i], 140, y + 13, 0xFFFFFFFF);
             if (builtIn) button(g, "Из мода", 290, y + 3, 62, 20, mode == Sounds.MOD, () -> put(modeKey, Sounds.MOD));
             button(g, n == Sounds.SWORD || n >= Sounds.SHOT && n <= Sounds.MACE ? "Выкл" : "Обычный",
@@ -486,7 +595,7 @@ public final class PlushkiScreen extends Screen {
     }
 
     private void effectRow(GuiGraphics g, int y, String title, String note, String key, int def, String... options) {
-        Ui.glass(g, 130, y, 494, 70, 9, accent(), false);
+        Ui.glass(g, 130, y, 494, 70, 18, accent(), 0);
         Ui.text(g, title, 144, y + 15, 0xFFFFFFFF);
         Ui.text(g, note, 144, y + 31, 0xFFC9B8F0);
         for (int i = 0; i < options.length; i++) {
@@ -509,7 +618,7 @@ public final class PlushkiScreen extends Screen {
             button(g, (has ? "● " : "") + GuiSkins.LABELS[i], x, y, 104, 33, guiIndex == i, () -> guiIndex = n);
         }
         String id = GuiSkins.IDS[guiIndex], imageKey = "gui.image." + id;
-        Ui.glass(g, 456, 52, 168, 256, 9, accent(), false);
+        Ui.glass(g, 456, 52, 168, 256, 15, accent(), 0);
         Ui.center(g, Ui.fit(GuiSkins.LABELS[guiIndex], 156), 540, 64, 0xFFFFFFFF);
         Path f = ImageLibrary.image(d(imageKey, ""));
         if (f != null) picture(g, fileThumb(f), 512, 72, 56);
@@ -534,43 +643,60 @@ public final class PlushkiScreen extends Screen {
     /** the media gallery or the sound gallery, over the content area */
     private void pickerPanel(GuiGraphics g) {
         boolean sound = picker.equals("sound");
-        Ui.glass(g, 130, 52, 494, 256, 9, accent(), false);
-        Ui.text(g, sound ? "Галерея звуков (OGG)" : "Галерея медиа (PNG, JPG, GIF)", 142, 66, 0xFFFFFFFF);
-        int per = sound ? 7 : 10;
+        Path dir = sound ? ImageLibrary.sounds() : ImageLibrary.images();
+        Ui.glass(g, 130, 52, 494, 256, 18, accent(), 0);
+        Ui.text(g, sound ? "Галерея звуков (OGG)" : "Галерея медиа (PNG, JPG, GIF)", 144, 66, 0xFFFFFFFF);
+        int per = sound ? 6 : 10;
         int pages = Math.max(1, (files.size() + per - 1) / per);
         pickerPage = Math.max(0, Math.min(pickerPage, pages - 1));
         for (int i = pickerPage * per; i < Math.min(files.size(), (pickerPage + 1) * per); i++) {
             Path f = files.get(i);
-            String name = f.getFileName().toString();
+            String name = ImageLibrary.name(dir, f);
             int slot = i - pickerPage * per;
             boolean current = name.equals(d(pickerKey, ""));
             Runnable pick = () -> {
                 put(pickerKey, name);
                 afterPick.run();
                 picker = "";
+                tabAt = System.nanoTime();
             };
-            if (sound) button(g, name, 142, 76 + slot * 28, 470, 24, current, pick);
-            else {
-                int x = 142 + (slot % 5) * 95, y = 76 + (slot / 5) * 100;
-                Ui.glass(g, x, y, 90, 96, 8, accent(), current);
-                picture(g, fileThumb(f), x + 9, y + 4, 72);
-                Ui.center(g, Ui.fit(name, 82), x + 45, y + 86, 0xFFFFFFFF);
-                hit(x, y, 90, 96, pick);
+            float pop = Anim.back(Anim.at(pickerAt, slot * .04f, .35f));
+            if (pop <= .01f) continue;
+            if (sound) {
+                Anim.push(g, 377, 88 + slot * 28, pop);
+                button(g, name, 142, 76 + slot * 28, 470, 24, current, pick);
+                Anim.pop(g);
+            } else {
+                int x = 142 + (slot % 5) * 95, y = 76 + (slot / 5) * 94;
+                Anim.push(g, x + 45, y + 45, pop);
+                card(g, x, y, 90, 90, 14, current, .07f);
+                picture(g, fileThumb(f), x + 10, y + 5, 70);
+                Ui.small(g, Ui.fit(name, 96), x + 45, y + 82, 80, 0xFFFFFFFF);
+                Anim.pop(g);
+                Anim.pop(g);
+                hit(x, y, 90, 90, pick);
             }
         }
-        if (files.isEmpty()) Ui.center(g, "Пока пусто. Добавь файл или положи его в папку", 377, 170, 0xFFD9CCFF);
-        button(g, "＋ Файл", 142, 282, 80, 20, false, this::chooseFile);
-        button(g, "Папка", 226, 282, 70, 20, false, this::openFolder);
-        button(g, "Обновить", 300, 282, 70, 20, false, this::refreshFiles);
-        button(g, "◀", 384, 282, 28, 20, false, () -> pickerPage--);
-        Ui.center(g, (pickerPage + 1) + " / " + pages, 434, 292, 0xFFFFFFFF);
-        button(g, "▶", 456, 282, 28, 20, false, () -> pickerPage++);
-        button(g, "Назад", 542, 282, 70, 20, false, () -> picker = "");
+        if (files.isEmpty()) Ui.center(g, "Пока пусто. Нажми «Папка» и положи файлы туда", 377, 165, 0xFFD9CCFF);
+        // say which files are there but cannot be used, and where the folder is
+        if (!rejected.isEmpty()) Ui.small(g, "Не подходят по формату: " + String.join(", ", rejected), 377, 263, 470, 0xFFFFB4A8);
+        Ui.small(g, "config/itemlook/" + (sound ? "sounds" : "images"), 525, 66, 180, 0xFFC9B8F0);
+        button(g, "＋ Файл", 142, 278, 80, 22, false, this::chooseFile);
+        button(g, "Папка", 226, 278, 70, 22, false, this::openFolder);
+        button(g, "Обновить", 300, 278, 76, 22, false, () -> {
+            refreshFiles();
+            pickerAt = System.nanoTime();
+            say("Найдено файлов: " + files.size());
+        });
+        button(g, "◀", 388, 278, 28, 22, false, () -> pickerPage--);
+        Ui.center(g, (pickerPage + 1) + " / " + pages, 438, 289, 0xFFFFFFFF);
+        button(g, "▶", 460, 278, 28, 22, false, () -> pickerPage++);
+        button(g, "Назад", 542, 278, 70, 22, false, () -> { picker = ""; tabAt = System.nanoTime(); });
     }
 
     /** self-destruct: the first click opens the dome, the second presses the button and the game crashes */
     private void dome(GuiGraphics g) {
-        int cx = editor ? 574 : 612, cy = 24;
+        int cx = editor ? 574 : 30, cy = 28;
         if (domeAt != 0 && since(domeAt) > 5 && pressedAt == 0) domeAt = 0;
         float t = domeAt == 0 ? 0 : Math.min(1, since(domeAt) / .4f);
         float open = t * t * (3 - 2 * t);
@@ -599,6 +725,7 @@ public final class PlushkiScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         if (e.button() != 0) return super.mouseClicked(e, doubleClick);
         double x = (e.x() - ox) / scale, y = (e.y() - oy) / scale;
+        if (Theme.grab(x, y)) return true;
         for (Slider s : sliders) {
             boolean field = s.min() == -1, hueBar = s.min() == -2;
             int h = field || hueBar ? 70 : 12;
@@ -611,6 +738,7 @@ public final class PlushkiScreen extends Screen {
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
             if (x >= h.x() && x < h.x() + h.w() && y >= h.y() && y < h.y() + h.h()) {
+                Anim.press(h.key());
                 h.action().run();
                 break;
             }
@@ -630,6 +758,7 @@ public final class PlushkiScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        Theme.move((e.x() - ox) / scale, (e.y() - oy) / scale);
         if (dragging != null) drag((e.x() - ox) / scale, (e.y() - oy) / scale);
         return true;
     }
@@ -637,6 +766,7 @@ public final class PlushkiScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent e) {
         dragging = null;
+        Theme.release();
         return super.mouseReleased(e);
     }
 

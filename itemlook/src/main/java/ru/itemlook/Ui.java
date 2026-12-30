@@ -1,63 +1,110 @@
 package ru.itemlook;
 
+import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 
-/** Liquid glass drawing: rounded translucent panels with a highlight and a soft glow. */
+/** Liquid glass drawing with smooth corners: corner textures are made for the exact size on screen. */
 final class Ui {
     private Ui() { }
 
     private static final FontDescription FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("itemlook", "ui"));
     private static final Map<String, Component> TEXT = new HashMap<>();
+    private static final Map<String, Identifier> TEXTURES = new HashMap<>();
+    /** real screen pixels per menu unit, set by the screen every frame */
+    static float pixel = 3;
 
     static int argb(int rgb, float a) { return (Math.max(0, Math.min(255, Math.round(a * 255))) << 24) | (rgb & 0xFFFFFF); }
 
-    private static int inset(int row, int h, int r) {
-        int d = Math.min(row, h - 1 - row);
-        if (d >= r) return 0;
-        double k = r - d - .5;
-        return (int) Math.round(r - Math.sqrt(r * r - k * k));
+    /** registers a picture once; later calls return the same texture */
+    static Identifier texture(String key, java.util.function.Supplier<BufferedImage> source) {
+        Identifier found = TEXTURES.get(key);
+        if (found != null) return found;
+        BufferedImage img = source.get();
+        NativeImage n = new NativeImage(img.getWidth(), img.getHeight(), false);
+        for (int y = 0; y < img.getHeight(); y++)
+            for (int x = 0; x < img.getWidth(); x++) n.setPixel(x, y, img.getRGB(x, y));
+        Identifier id = Identifier.fromNamespaceAndPath("itemlook", "ui/" + key);
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Plushki " + key, n));
+        TEXTURES.put(key, id);
+        return id;
+    }
+
+    /** a white circle; ring > 0 makes only a border that many pixels wide */
+    private static BufferedImage circle(int d, float ring) {
+        BufferedImage img = new BufferedImage(d, d, BufferedImage.TYPE_INT_ARGB);
+        double r = d / 2.0;
+        for (int y = 0; y < d; y++) for (int x = 0; x < d; x++) {
+            double dist = Math.hypot(x + .5 - r, y + .5 - r);
+            double a = Math.max(0, Math.min(1, r - dist + .5));
+            if (ring > 0) a *= Math.max(0, Math.min(1, dist - (r - ring) + .5));
+            img.setRGB(x, y, ((int) (a * 255) << 24) | 0xFFFFFF);
+        }
+        return img;
+    }
+
+    private static BufferedImage soft() {
+        BufferedImage img = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) {
+            double k = Math.max(0, 1 - Math.hypot(x - 63.5, y - 63.5) / 64);
+            img.setRGB(x, y, ((int) (k * k * 255) << 24) | 0xFFFFFF);
+        }
+        return img;
+    }
+
+    /** a soft light */
+    static void glow(GuiGraphics g, int cx, int cy, int radius, int color) {
+        g.blit(RenderPipelines.GUI_TEXTURED, texture("glow", Ui::soft), cx - radius, cy - radius, 0f, 0f,
+                radius * 2, radius * 2, 128, 128, 128, 128, color);
+    }
+
+    private static void corners(GuiGraphics g, int x, int y, int w, int h, int r, int color, boolean ring) {
+        int n = Math.max(2, Math.min(128, Math.round(r * pixel)));
+        Identifier id = texture((ring ? "ring" : "disc") + n, () -> circle(n * 2, ring ? Math.max(1, pixel * .7f) : 0));
+        for (int i = 0; i < 4; i++) {
+            int cx = i % 2, cy = i / 2;
+            g.blit(RenderPipelines.GUI_TEXTURED, id, x + cx * (w - r), y + cy * (h - r), (float) (cx * n), (float) (cy * n),
+                    r, r, n, n, n * 2, n * 2, color);
+        }
     }
 
     static void round(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
-        for (int i = 0; i < r; i++) {
-            int in = inset(i, h, r);
-            g.fill(x + in, y + i, x + w - in, y + i + 1, color);
-            g.fill(x + in, y + h - 1 - i, x + w - in, y + h - i, color);
-        }
+        if (r < 1) { g.fill(x, y, x + w, y + h, color); return; }
+        corners(g, x, y, w, h, r, color, false);
+        g.fill(x + r, y, x + w - r, y + r, color);
         g.fill(x, y + r, x + w, y + h - r, color);
+        g.fill(x + r, y + h - r, x + w - r, y + h, color);
     }
 
     private static void outline(GuiGraphics g, int x, int y, int w, int h, int r, int top, int bottom) {
-        r = Math.min(r, Math.min(w, h) / 2);
-        for (int i = 0; i < h; i++) {
-            int in = inset(i, h, r);
-            int color = i < h / 2 ? top : bottom;
-            if (i == 0 || i == h - 1) g.fill(x + in, y + i, x + w - in, y + i + 1, color);
-            else {
-                int next = i < h / 2 ? inset(i - 1, h, r) : inset(i + 1, h, r);
-                int run = Math.max(1, next - in);
-                g.fill(x + in, y + i, x + in + run, y + i + 1, color);
-                g.fill(x + w - in - run, y + i, x + w - in, y + i + 1, color);
-            }
-        }
+        r = Math.max(2, Math.min(r, Math.min(w, h) / 2));
+        corners(g, x, y, w, r * 2, r, top, true);
+        corners(g, x, y + h - r * 2, w, r * 2, r, bottom, true);
+        g.fill(x + r, y, x + w - r, y + 1, top);
+        g.fill(x + r, y + h - 1, x + w - r, y + h, bottom);
+        g.fill(x, y + r, x + 1, y + h - r, top);
+        g.fill(x + w - 1, y + r, x + w, y + h - r, bottom);
     }
 
-    static void glass(GuiGraphics g, int x, int y, int w, int h, int r, int accent, boolean active) {
-        if (active) {
-            round(g, x - 2, y - 2, w + 4, h + 4, r + 2, argb(accent, .18f));
-            round(g, x - 1, y - 1, w + 2, h + 2, r + 1, argb(accent, .30f));
+    static void glass(GuiGraphics g, int x, int y, int w, int h, int r, int accent, float light) {
+        if (light > .01f) {
+            round(g, x - 3, y - 3, w + 6, h + 6, r + 3, argb(accent, .10f * light));
+            round(g, x - 1, y - 1, w + 2, h + 2, r + 1, argb(accent, .22f * light));
         }
-        round(g, x, y, w, h, r, active ? argb(accent, .42f) : argb(0x241D3C, .62f));
+        int body = Art.mix(0xFF221B39, 0xFF000000 | accent, Math.min(1, light) * .7);
+        round(g, x, y, w, h, r, argb(body, .58f));
         // light falls from above
-        round(g, x + 2, y + 1, w - 4, Math.max(2, h * 2 / 5), Math.max(1, r - 2), argb(0xFFFFFF, .07f));
-        outline(g, x, y, w, h, r, argb(active ? 0xF4E9FF : 0xD9CCFF, active ? .85f : .40f), argb(accent, active ? .95f : .45f));
+        round(g, x + 2, y + 1, w - 4, Math.max(3, h * 2 / 5), Math.max(1, r - 2), argb(0xFFFFFF, .06f + .03f * Math.min(1, light)));
+        outline(g, x, y, w, h, r, argb(0xEDE4FF, .38f + .45f * Math.min(1, light)), argb(accent, .45f + .5f * Math.min(1, light)));
     }
 
     static Component styled(String s) {

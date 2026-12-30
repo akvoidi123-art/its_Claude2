@@ -171,18 +171,34 @@ final class Art {
         return out;
     }
 
-    /** Recolour keeping alpha and light/dark detail. White means "no tint". */
+    private static double light(int p) {
+        return (.2126 * ((p >> 16) & 255) + .7152 * ((p >> 8) & 255) + .0722 * (p & 255)) / 255;
+    }
+
+    /**
+     * Recolour keeping the texture: every pixel takes the chosen colour with its own brightness,
+     * measured against the average of the picture, so dark and light materials both keep their detail.
+     */
     static BufferedImage tint(BufferedImage source, int tint) {
         if ((tint & 0xFFFFFF) == 0xFFFFFF) return source;
+        double sum = 0;
+        int count = 0;
+        for (int y = 0; y < source.getHeight(); y++) for (int x = 0; x < source.getWidth(); x++) {
+            int p = source.getRGB(x, y);
+            if ((p >>> 24) > 20) { sum += light(p); count++; }
+        }
+        double mean = count == 0 ? .5 : sum / count;
         BufferedImage out = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < source.getHeight(); y++) for (int x = 0; x < source.getWidth(); x++) {
             int p = source.getRGB(x, y);
-            double lum = (.2126 * ((p >> 16) & 255) + .7152 * ((p >> 8) & 255) + .0722 * (p & 255)) / 255;
-            double shade = .28 + Math.max(.12, lum) * .92;
-            int r = (int) Math.min(255, ((tint >> 16) & 255) * shade);
-            int g = (int) Math.min(255, ((tint >> 8) & 255) * shade);
-            int b = (int) Math.min(255, (tint & 255) * shade);
-            out.setRGB(x, y, (p & 0xFF000000) | (r << 16) | (g << 8) | b);
+            double d = (light(p) - mean) * 1.5;          // detail around the average
+            int color = 0;
+            for (int sh = 16; sh >= 0; sh -= 8) {
+                double c = (tint >> sh) & 255;
+                double v = d < 0 ? c * Math.max(.12, .82 + d * 1.4) : c * .82 + (255 - c * .82) * Math.min(.85, d * 1.3);
+                color |= (int) Math.max(0, Math.min(255, v)) << sh;
+            }
+            out.setRGB(x, y, (p & 0xFF000000) | color);
         }
         return out;
     }

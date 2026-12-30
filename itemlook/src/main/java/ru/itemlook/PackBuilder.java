@@ -32,6 +32,7 @@ final class PackBuilder {
                 }
             }
             sounds(assets);
+            armor(assets);
             var repo = mc.getResourcePackRepository();
             repo.reload();
             repo.addPack("file/itemlook");
@@ -44,15 +45,66 @@ final class PackBuilder {
     /** the enchanted apple has no texture of its own */
     static String sprite(String item) { return item.equals("enchanted_golden_apple") ? "golden_apple" : item; }
 
-    private static BufferedImage vanilla(String name) throws IOException {
-        var res = Minecraft.getInstance().getResourceManager()
-                .getResource(Identifier.fromNamespaceAndPath("minecraft", "textures/item/" + name + ".png"))
-                .orElseThrow(() -> new IOException("нет текстуры " + name));
-        try (InputStream in = res.open()) {
+    /** straight from the game's own jar, never from a pack (ours would tint twice) */
+    private static BufferedImage vanillaFile(String path) throws IOException {
+        var res = Minecraft.getInstance().getVanillaPackResources().getResource(
+                net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                Identifier.fromNamespaceAndPath("minecraft", path));
+        if (res == null) throw new IOException("нет файла " + path);
+        try (InputStream in = res.get()) {
             BufferedImage image = ImageIO.read(in);
-            if (image == null) throw new IOException("плохая текстура " + name);
+            if (image == null) throw new IOException("плохая картинка " + path);
             return image;
         }
+    }
+
+    private static BufferedImage vanilla(String name) throws IOException {
+        return vanillaFile("textures/item/" + name + ".png");
+    }
+
+    private static int colorOf(String item) {
+        for (ItemCatalog.Entry e : ItemCatalog.in(ItemCatalog.Category.ARMOR))
+            if (e.item().equals(item)) return ItemLook.get(e.colorKey(), 0xFFFFFF) & 0xFFFFFF;
+        return 0xFFFFFF;
+    }
+
+    /**
+     * The armour seen on the player. One texture holds helmet, chestplate and boots, so each
+     * part of it gets the colour of its own piece.
+     */
+    private static void armor(Path assets) throws IOException {
+        String[][] materials = {{"netherite", "netherite"}, {"diamond", "diamond"}, {"iron", "iron"}, {"copper", "copper"},
+                {"gold", "golden"}, {"chainmail", "chainmail"}, {"leather", "leather"}, {"turtle_scute", "turtle"}};
+        for (String[] m : materials) {
+            int helmet = colorOf(m[1] + "_helmet"), chest = colorOf(m[1] + "_chestplate");
+            int legs = colorOf(m[1] + "_leggings"), boots = colorOf(m[1] + "_boots");
+            if ((helmet & chest & legs & boots) == 0xFFFFFF) continue;
+            try {
+                String body = "textures/entity/equipment/humanoid/" + m[0] + ".png";
+                BufferedImage source = vanillaFile(body);
+                BufferedImage a = Art.tint(source, helmet), b = Art.tint(source, chest), c = Art.tint(source, boots);
+                BufferedImage out = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                for (int y = 0; y < out.getHeight(); y++) for (int x = 0; x < out.getWidth(); x++) {
+                    boolean head = y < out.getHeight() / 2, foot = x < out.getWidth() / 4;
+                    out.setRGB(x, y, (head ? a : foot ? c : b).getRGB(x, y));
+                }
+                png(assets.resolve("minecraft/" + body), out);
+                if (!m[0].equals("turtle_scute")) {
+                    String lower = "textures/entity/equipment/humanoid_leggings/" + m[0] + ".png";
+                    png(assets.resolve("minecraft/" + lower), Art.tint(vanillaFile(lower), legs));
+                }
+                // leather is normally dyed by the game; without this our colour would be mixed with brown
+                if (m[0].equals("leather")) write(assets.resolve("minecraft/equipment/leather.json"),
+                        "{\"layers\":{\"humanoid\":[{\"texture\":\"minecraft:leather\"}],"
+                        + "\"humanoid_leggings\":[{\"texture\":\"minecraft:leather\"}],"
+                        + "\"horse_body\":[{\"texture\":\"minecraft:leather\"}]}}");
+            } catch (IOException e) { System.err.println("[Plushki Visuals] " + m[0] + ": " + e); }
+        }
+    }
+
+    private static void png(Path f, BufferedImage img) throws IOException {
+        Files.createDirectories(f.getParent());
+        ImageIO.write(img, "png", f.toFile());
     }
 
     /** the picture for this item before tinting; null when the item keeps the vanilla sprite */
@@ -113,36 +165,36 @@ final class PackBuilder {
                 "\"layer0\":\"itemlook:item/" + tex + "\"", handheld, moved);
     }
 
-    /** Vanilla potion: layer0 is the liquid (potion_overlay), layer1 is the bottle. */
+    /**
+     * Vanilla potion: layer0 is the liquid (coloured by the effect), layer1 the white bottle.
+     * The chosen colour goes only on the bottle; an own picture replaces the liquid.
+     */
     private static void potion(Path assets, ItemCatalog.Entry e, BufferedImage picture, int tint, boolean moved) throws IOException {
         String id = e.item();
-        boolean recolour = picture != null || tint != 0xFFFFFF;
-        if (!recolour) {
-            // only size or position changed: keep the effect colour
-            write(assets.resolve("itemlook/models/item/" + id + ".json"),
-                    "{\"parent\":\"minecraft:item/" + id + "\"," + display(e, false) + "}");
-            write(assets.resolve("minecraft/items/" + id + ".json"),
-                    "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"itemlook:item/" + id
-                    + "\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}");
-            return;
-        }
         BufferedImage mask = vanilla("potion_overlay");
-        BufferedImage liquid;
-        if (picture == null) liquid = Art.tint(mask, tint);
-        else {
+        String liquid = "minecraft:item/potion_overlay", bottle = "minecraft:item/" + id;
+        if (tint != 0xFFFFFF) {
+            texture(assets, "rim_" + id, Art.tint(vanilla(id), tint));
+            bottle = "itemlook:item/rim_" + id;
+        }
+        if (picture != null) {
             int w = mask.getWidth() * 4, h = mask.getHeight() * 4;
             int frames = picture.getHeight() / picture.getWidth();
-            liquid = new BufferedImage(w, h * frames, BufferedImage.TYPE_INT_ARGB);
+            BufferedImage own = new BufferedImage(w, h * frames, BufferedImage.TYPE_INT_ARGB);
             for (int f = 0; f < frames; f++) {
                 BufferedImage src = Art.scale(picture.getSubimage(0, f * picture.getWidth(), picture.getWidth(), picture.getWidth()), w, true);
                 for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
-                    if ((mask.getRGB(x / 4, y / 4) >>> 24) != 0) liquid.setRGB(x, f * h + y, src.getRGB(x, y * w / h));
+                    if ((mask.getRGB(x / 4, y / 4) >>> 24) != 0) own.setRGB(x, f * h + y, src.getRGB(x, y * w / h));
             }
-            liquid = Art.tint(liquid, tint);
+            texture(assets, "look_" + id, own);
+            liquid = "itemlook:item/look_" + id;
         }
-        texture(assets, "look_" + id, liquid);
-        model(assets, e, "minecraft:item/generated",
-                "\"layer0\":\"itemlook:item/look_" + id + "\",\"layer1\":\"minecraft:item/" + id + "\"", false, moved);
+        write(assets.resolve("itemlook/models/item/" + id + ".json"),
+                "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"" + liquid + "\",\"layer1\":\"" + bottle + "\"}"
+                + (moved ? "," + display(e, false) : "") + "}");
+        String tints = picture != null ? "" : ",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]";
+        write(assets.resolve("minecraft/items/" + id + ".json"),
+                "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"itemlook:item/" + id + "\"" + tints + "}}");
     }
 
     private static void model(Path assets, ItemCatalog.Entry e, String parent, String textures, boolean handheld, boolean moved) throws IOException {
