@@ -41,6 +41,9 @@ final class PackBuilder {
         } catch (IOException e) { e.printStackTrace(); }
     }
 
+    /** the enchanted apple has no texture of its own */
+    static String sprite(String item) { return item.equals("enchanted_golden_apple") ? "golden_apple" : item; }
+
     private static BufferedImage vanilla(String name) throws IOException {
         var res = Minecraft.getInstance().getResourceManager()
                 .getResource(Identifier.fromNamespaceAndPath("minecraft", "textures/item/" + name + ".png"))
@@ -97,7 +100,7 @@ final class PackBuilder {
             return;
         }
         boolean fromVanilla = picture == null;
-        if (fromVanilla) picture = vanilla(id);
+        if (fromVanilla) picture = vanilla(sprite(id));
         picture = Art.tint(picture, tint);
         if (id.equals("enchanted_golden_apple")) {
             // the enchanted apple must still look enchanted when the player picked no colour of their own

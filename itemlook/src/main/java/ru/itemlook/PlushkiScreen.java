@@ -138,6 +138,15 @@ public final class PlushkiScreen extends Screen {
         thumbs.clear();
     }
 
+    private static String version() {
+        return FabricLoader.getInstance().getModContainer("itemlook")
+                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
+    }
+
+    // ---------- test access ----------
+    void testPicker(String kind, String key) { openPicker(kind, key, () -> { }); }
+    void testDome() { domeAt = System.nanoTime(); }
+
     // ---------- actions ----------
     void openEditor(int openTab) {
         draft = new Properties();
@@ -262,9 +271,7 @@ public final class PlushkiScreen extends Screen {
         int cx = side.isEmpty() ? W / 2 : 230;
         float bob = animations() ? (float) Math.sin(since(opened) * 1.4f) * 2 : 0;
         Ui.title(g, "Plushki", cx, (int) (52 + bob), 5.5f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .25), 1));
-        String version = FabricLoader.getInstance().getModContainer("itemlook")
-                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
-        Ui.center(g, "visuals v" + version, cx, (int) (84 + bob), 0xFFE3D6FF);
+        Ui.center(g, "visuals v" + version(), cx, (int) (84 + bob), 0xFFE3D6FF);
         String[] labels = {"▶  Открыть меню", "⚙  Настройки", "ⓘ  О моде", "Закрыть"};
         for (int i = 0; i < 4; i++) {
             final int n = i;
@@ -302,7 +309,7 @@ public final class PlushkiScreen extends Screen {
 
     private void editorPage(GuiGraphics g) {
         Ui.title(g, "Plushki", 58, 18, 2.6f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .25), 1));
-        Ui.text(g, "visuals v1.7.1", 24, 38, 0xFFE3D6FF);
+        Ui.text(g, "visuals v" + version(), 24, 38, 0xFFE3D6FF);
         button(g, "✕", 600, 10, 28, 26, false, this::onClose);
         Ui.glass(g, 10, 46, 620, 268, 12, accent(), false);
         for (int i = 0; i < TABS.length; i++) {
@@ -349,7 +356,7 @@ public final class PlushkiScreen extends Screen {
                 int x = 441 - (count - j) * 43;
                 Ui.glass(g, x, y + 4, 40, 40, 7, accent(), look.equals(c.id()));
                 preview(g, e, c.id(), x + 8, y + 6);
-                Ui.center(g, Ui.fit(c.label(), 38), x + 20, y + 37, 0xFFFFFFFF);
+                Ui.small(g, c.label(), x + 20, y + 36, 37, 0xFFFFFFFF);
                 hit(x, y + 4, 40, 40, () -> {
                     select(e);
                     if (!c.id().equals("custom")) { put(e.lookKey(), c.id()); return; }
@@ -382,12 +389,21 @@ public final class PlushkiScreen extends Screen {
                 BufferedImage img = Art.res(res);
                 return res.equals("totem.png") ? img.getSubimage(0, 0, img.getWidth(), img.getWidth()) : img;
             }), x, y, 24);
-        } else if (look.equals("vanilla")) item(g, e.item(), x + 4, y + 4, 1);
+        } else if (look.equals("vanilla")) {
+            // the game's own sprite, not item(): that one already wears the applied look
+            if (e.category() == ItemCatalog.Category.POTIONS) sprite(g, "potion_overlay", x + 4, y + 4);
+            sprite(g, PackBuilder.sprite(e.item()), x + 4, y + 4);
+        }
         else {
             Path f = ImageLibrary.image(d(e.textureKey(), ""));
             if (f != null) picture(g, fileThumb(f), x, y, 24);
             else Ui.center(g, "+", x + 12, y + 12, 0xFFFFFFFF);
         }
+    }
+
+    private void sprite(GuiGraphics g, String name, int x, int y) {
+        g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "textures/item/" + name + ".png"),
+                x, y, 0f, 0f, 16, 16, 16, 16, 16, 16);
     }
 
     /** colour and position of the selected item */

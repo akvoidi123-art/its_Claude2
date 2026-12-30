@@ -91,6 +91,53 @@ public class SmokeTest implements FabricClientGameTest {
             server.runCommand("item replace entity @a hotbar.5 with minecraft:bread");
             ctx.waitTicks(40);
             ctx.takeScreenshot("items_ingame");
+
+            // own files from the two folders: sword, potion, totem, sound and inventory background
+            ctx.runOnClient(mc -> {
+                try {
+                    ImageLibrary.ensure();
+                    javax.imageio.ImageIO.write(Art.res("face.png"), "jpg".equals("png") ? "jpg" : "png",
+                            ImageLibrary.images().resolve("test.png").toFile());
+                    try (var in = ItemLook.res("kill.ogg")) {
+                        java.nio.file.Files.copy(in, ImageLibrary.sounds().resolve("test.ogg"));
+                    }
+                } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+                ItemLook.CFG.clear();
+                ItemLook.set("config.version", 2);
+                for (ItemCatalog.Entry e : ItemCatalog.all()) {
+                    String id = e.item();
+                    if (id.equals("diamond_sword") || id.equals("potion") || id.equals("totem_of_undying") || id.equals("bread")) {
+                        ItemLook.CFG.setProperty(e.lookKey(), "custom");
+                        ItemLook.CFG.setProperty(e.textureKey(), "test.png");
+                    }
+                    if (id.equals("enchanted_golden_apple")) {
+                        ItemLook.CFG.setProperty(e.lookKey(), "vanilla");
+                        ItemLook.set(e.colorKey(), 0x45C878);
+                    }
+                }
+                ItemLook.set("sound.sword.mode", Sounds.FILE);
+                ItemLook.CFG.setProperty("sound.sword.file", "test.ogg");
+                ItemLook.CFG.setProperty("gui.image.inventory", "test.png");
+                ItemLook.applyNow = true;
+            });
+            ctx.waitTicks(200);
+            server.runCommand("item replace entity @a hotbar.6 with minecraft:enchanted_golden_apple");
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("custom_hotbar");
+            ctx.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("custom_inventory");
+            ctx.setScreen(PlushkiScreen::new);
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).openEditor(0));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("swords_custom");
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).testPicker("image", "x"));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("gallery_media");
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).testPicker("sound", "x"));
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).testDome());
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("gallery_sounds_dome");
         }
     }
 

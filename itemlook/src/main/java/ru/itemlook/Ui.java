@@ -78,6 +78,16 @@ final class Ui {
 
     static void center(GuiGraphics g, String s, int cx, int cy, int color) { text(g, s, cx - width(s) / 2, cy, color); }
 
+    /** smaller centred text, shrunk further if it still does not fit */
+    static void small(GuiGraphics g, String s, int cx, int cy, int max, int color) {
+        float k = Math.min(.82f, max / (float) Math.max(1, width(s)));
+        g.pose().pushMatrix();
+        g.pose().translate(cx, cy);
+        g.pose().scale(k, k);
+        center(g, s, 0, 0, color);
+        g.pose().popMatrix();
+    }
+
     /** pixel font, scaled: used for the big title */
     static void title(GuiGraphics g, String s, int cx, int cy, float scale, int color) {
         var font = Minecraft.getInstance().font;
