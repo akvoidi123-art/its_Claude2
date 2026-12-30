@@ -66,10 +66,11 @@ final class Ui {
                 radius * 2, radius * 2, 128, 128, 128, 128, color);
     }
 
-    private static void corners(GuiGraphics g, int x, int y, int w, int h, int r, int color, boolean ring) {
+    /** draws the corners of the box; from/to choose which: 0 1 are the top two, 2 3 the bottom two */
+    private static void corners(GuiGraphics g, int x, int y, int w, int h, int r, int color, boolean ring, int from, int to) {
         int n = Math.max(2, Math.min(128, Math.round(r * pixel)));
         Identifier id = texture((ring ? "ring" : "disc") + n, () -> circle(n * 2, ring ? Math.max(1, pixel * .7f) : 0));
-        for (int i = 0; i < 4; i++) {
+        for (int i = from; i < to; i++) {
             int cx = i % 2, cy = i / 2;
             g.blit(RenderPipelines.GUI_TEXTURED, id, x + cx * (w - r), y + cy * (h - r), (float) (cx * n), (float) (cy * n),
                     r, r, n, n, n * 2, n * 2, color);
@@ -79,7 +80,7 @@ final class Ui {
     static void round(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
         if (r < 1) { g.fill(x, y, x + w, y + h, color); return; }
-        corners(g, x, y, w, h, r, color, false);
+        corners(g, x, y, w, h, r, color, false, 0, 4);
         g.fill(x + r, y, x + w - r, y + r, color);
         g.fill(x, y + r, x + w, y + h - r, color);
         g.fill(x + r, y + h - r, x + w - r, y + h, color);
@@ -87,8 +88,8 @@ final class Ui {
 
     private static void outline(GuiGraphics g, int x, int y, int w, int h, int r, int top, int bottom) {
         r = Math.max(2, Math.min(r, Math.min(w, h) / 2));
-        corners(g, x, y, w, r * 2, r, top, true);
-        corners(g, x, y + h - r * 2, w, r * 2, r, bottom, true);
+        corners(g, x, y, w, h, r, top, true, 0, 2);
+        corners(g, x, y, w, h, r, bottom, true, 2, 4);
         g.fill(x + r, y, x + w - r, y + 1, top);
         g.fill(x + r, y + h - 1, x + w - r, y + h, bottom);
         g.fill(x, y + r, x + 1, y + h - r, top);

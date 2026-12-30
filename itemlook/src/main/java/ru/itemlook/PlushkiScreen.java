@@ -62,7 +62,8 @@ public final class PlushkiScreen extends Screen {
     private final long opened = System.nanoTime();
     private float scale = 1, ox, oy;
     private double mx, my;
-    private long homeAt = System.nanoTime(), editAt, tabAt, pickerAt, sideAt;
+    private int framesDrawn;
+    private long homeAt, editAt, tabAt, pickerAt, sideAt;
 
     public PlushkiScreen() { super(Component.literal("Plushki Visuals")); }
 
@@ -271,6 +272,8 @@ public final class PlushkiScreen extends Screen {
         hits.clear();
         sliders.clear();
         Anim.frame();
+        // the first frame builds textures and takes long: the intro starts only after it
+        if (framesDrawn < 2 && ++framesDrawn == 2) homeAt = System.nanoTime();
         scale = Math.max(.01f, Math.min(width / (float) W, height / (float) H));
         ox = (width - W * scale) / 2f;
         oy = (height - H * scale) / 2f;
@@ -306,13 +309,13 @@ public final class PlushkiScreen extends Screen {
         String[] labels = {"▶  Открыть меню", "⚙  Настройки", "ⓘ  О моде", "Закрыть"};
         for (int i = 0; i < 4; i++) {
             final int n = i;
-            float t = Anim.at(homeAt, .45f + i * .14f, .75f);
+            float t = framesDrawn < 2 && Anim.on() ? 0 : Anim.at(homeAt, .25f + i * .09f, .8f);
             if (t <= 0) continue;
-            float k = Anim.elastic(t);
+            float k = Anim.spring(t);
             int y = 108 + i * 46;
             g.pose().pushMatrix();
             g.pose().translate(0, (78 - y) * (1 - k));
-            Anim.push(g, cx, y + 18, Math.min(1.08f, .35f + .65f * k));
+            Anim.push(g, cx, y + 18, .6f + .4f * k);
             button(g, labels[i], cx - 115, y, 230, 36, i == 0, () -> {
                 if (n == 0) openEditor(0);
                 else if (n == 3) super.onClose();
@@ -325,14 +328,22 @@ public final class PlushkiScreen extends Screen {
             Anim.pop(g);
             g.pose().popMatrix();
         }
-        float title = Anim.at(homeAt, 0, .5f);
+        float title = framesDrawn < 2 && Anim.on() ? 0 : Anim.at(homeAt, 0, .6f);
         if (title > 0) {
-            Anim.push(g, cx, 52, Anim.back(title));
-            Ui.title(g, "Plushki", cx, (int) (52 + bob), 5.5f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .3), 1));
+            Anim.push(g, cx, 52, Anim.spring(title));
+            g.pose().pushMatrix();
+            g.pose().translate(0, bob);            // whole units would make the title jump
+            Ui.title(g, "Plushki", cx, 52, 5.5f, Ui.argb(Art.mix(0xFF000000 | accent(), 0xFFFFFFFF, .3), 1));
+            g.pose().popMatrix();
             Anim.pop(g);
         }
-        float ver = Anim.at(homeAt, .3f, .4f);
-        if (ver > .05f) Ui.center(g, "visuals v" + version(), cx, (int) (84 + bob + 8 * (1 - Anim.out(ver))), Ui.argb(0xE3D6FF, ver));
+        float ver = framesDrawn < 2 && Anim.on() ? 0 : Anim.at(homeAt, .2f, .5f);
+        if (ver > .05f) {
+            g.pose().pushMatrix();
+            g.pose().translate(0, bob + 8 * (1 - Anim.out(ver)));
+            Ui.center(g, "visuals v" + version(), cx, 84, Ui.argb(0xE3D6FF, ver));
+            g.pose().popMatrix();
+        }
         if (!wide) return;
         float in = Anim.back(Anim.at(sideAt, 0, .45f));
         g.pose().pushMatrix();

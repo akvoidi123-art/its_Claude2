@@ -24,11 +24,13 @@ final class Anim {
         return 1 + 2.70158f * u * u * u + 1.70158f * u * u;
     }
 
-    /** several diminishing bounces */
-    static float elastic(float t) {
+    /** one soft overshoot (about 6 %) that settles without trembling */
+    static float spring(float t) {
         if (t <= 0) return 0;
         if (t >= 1) return 1;
-        return (float) (Math.pow(2, -9 * t) * Math.sin((t * 9 - .75) * 2.0944) + 1);
+        double u = 1 - Math.exp(-6.5 * t) * (Math.cos(7.5 * t) + 6.5 / 7.5 * Math.sin(7.5 * t));
+        // the last bit is blended so that the curve ends exactly at 1
+        return (float) (u + (1 - u) * t * t * t);
     }
 
     private static final Map<String, float[]> STATE = new HashMap<>();   // hover, time of last click
@@ -37,7 +39,7 @@ final class Anim {
 
     static void frame() {
         long now = System.nanoTime();
-        frame = Math.min(.1f, (now - last) / 1e9f);
+        frame = Math.min(.05f, (now - last) / 1e9f);
         last = now;
     }
 
