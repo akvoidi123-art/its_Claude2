@@ -28,6 +28,15 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with: { name: itemlook-jar, path: itemlook/build/libs/*.jar }
+      - name: Copy the jar to a branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          mkdir /tmp/jar
+          cp $(ls itemlook/build/libs/itemlook-*.jar | grep -v sources | head -1) /tmp/jar/
+          cd /tmp/jar
+          git init -q && git checkout -q -b plushki-jar
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "jar $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" plushki-jar
       - name: Publish to the release
         if: github.ref == 'refs/heads/main'
         env:
