@@ -102,8 +102,9 @@ final class Ui {
         }
         int body = Art.mix(0xFF221B39, 0xFF000000 | accent, Math.min(1, light) * .7);
         round(g, x, y, w, h, r, argb(body, .58f));
-        // light falls from above
-        round(g, x + 2, y + 1, w - 4, Math.max(3, h * 2 / 5), Math.max(1, r - 2), argb(0xFFFFFF, .06f + .03f * Math.min(1, light)));
+        // light falls from above: a fading band between the rounded ends
+        g.fillGradient(x + r / 2 + 2, y + 1, x + w - r / 2 - 2, y + Math.max(3, Math.min(h / 2, 40)),
+                argb(0xFFFFFF, .08f + .05f * Math.min(1, light)), argb(0xFFFFFF, 0));
         outline(g, x, y, w, h, r, argb(0xEDE4FF, .38f + .45f * Math.min(1, light)), argb(accent, .45f + .5f * Math.min(1, light)));
     }
 
