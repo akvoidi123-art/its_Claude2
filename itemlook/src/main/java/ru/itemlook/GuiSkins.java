@@ -1,64 +1,59 @@
 package ru.itemlook;
 
-import com.mojang.blaze3d.platform.NativeImage;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.Locale;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.*;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import ru.itemlook.mixin.ContainerScreenAccessor;
 
-/** Blends user artwork into the vanilla container background before slots and widgets render. */
+/** Blends a library picture into the vanilla container background before slots and widgets render. */
 public final class GuiSkins {
     public static final String[] IDS = {"inventory","crafting","chest","furnace","blast_furnace","smoker","anvil","smithing","enchanting","brewing","hopper","dispenser","beacon","villager","horse","shulker","cartography","grindstone","loom","stonecutter","crafter"};
     public static final String[] LABELS = {"Инвентарь","Верстак","Сундук","Печь","Плавильная печь","Коптильня","Наковальня","Кузнечный стол","Чары","Зельеварка","Воронка","Раздатчик","Маяк","Торговля","Лошадь","Шалкер","Картографический стол","Точило","Ткацкий станок","Камнерез","Автокрафтер"};
-    private static final Map<String, DynamicTexture> TEXTURES = new ConcurrentHashMap<>();
+    private record Loaded(String file, DynamicTexture texture) { }
+    private static final Map<String, Loaded> TEXTURES = new HashMap<>();
     private GuiSkins() {}
-
-    public static Path path(String id) { return ItemLook.dir().resolve("gui_" + id + ".png"); }
-    public static boolean hasImage(String id) { return Files.isRegularFile(path(id)); }
-
-    public static void reload(String id) {
-        DynamicTexture old = TEXTURES.remove(id);
-        if (old != null) old.close();
-        if (!hasImage(id)) return;
-        try (var in = Files.newInputStream(path(id))) {
-            NativeImage image = NativeImage.read(in);
-            DynamicTexture texture = new DynamicTexture(() -> "Plushki GUI " + id, image);
-            Identifier textureId = textureId(id);
-            MinecraftAccess.textureManager().register(textureId, texture);
-            TEXTURES.put(id, texture);
-        } catch (IOException e) { e.printStackTrace(); }
-    }
 
     private static Identifier textureId(String id) { return Identifier.fromNamespaceAndPath("itemlook", "gui/" + id); }
 
+    /** NativeImage reads only PNG, so JPG and GIF (first frame) are converted here. */
     private static DynamicTexture texture(String id) {
-        DynamicTexture t = TEXTURES.get(id);
-        if (t == null && hasImage(id)) { reload(id); t = TEXTURES.get(id); }
-        return t;
-    }
-
-    public static void preview(GuiGraphics g, String id, int x, int y, int w, int h) {
-        DynamicTexture t = texture(id);
-        if (t == null) return;
-        int sw=t.getPixels().getWidth(), sh=t.getPixels().getHeight();
-        float k=Math.min(w/(float)sw,h/(float)sh);
-        int dw=Math.max(1,(int)(sw*k)), dh=Math.max(1,(int)(sh*k));
-        g.blit(RenderPipelines.GUI_TEXTURED,textureId(id),x+(w-dw)/2,y+(h-dh)/2,0f,0f,dw,dh,sw,sh,sw,sh,0xFFFFFFFF);
+        String file = ItemLook.getString("gui.image." + id, "");
+        Loaded loaded = TEXTURES.get(id);
+        if (loaded != null && loaded.file().equals(file)) return loaded.texture();
+        if (loaded != null) Minecraft.getInstance().getTextureManager().release(textureId(id));
+        TEXTURES.remove(id);
+        Path path = ImageLibrary.image(file);
+        DynamicTexture texture = null;
+        if (path != null) {
+            try {
+                var frames = Art.readFrames(path);
+                if (!frames.isEmpty()) {
+                    BufferedImage img = javax.imageio.ImageIO.read(path.toFile());
+                    if (img == null) img = frames.get(0);
+                    NativeImage n = new NativeImage(img.getWidth(), img.getHeight(), false);
+                    for (int y = 0; y < img.getHeight(); y++)
+                        for (int x = 0; x < img.getWidth(); x++) n.setPixel(x, y, img.getRGB(x, y));
+                    texture = new DynamicTexture(() -> "Plushki GUI " + id, n);
+                    Minecraft.getInstance().getTextureManager().register(textureId(id), texture);
+                }
+            } catch (IOException | RuntimeException e) { e.printStackTrace(); }
+        }
+        TEXTURES.put(id, new Loaded(file, texture));
+        return texture;
     }
 
     public static void render(AbstractContainerScreen<?> screen, GuiGraphics g) {
-        String simple=screen.getClass().getSimpleName();
-        String id=screenId(simple);
-        if (id == null || !hasImage(id)) return;
+        String id=screenId(screen);
+        if (id == null) return;
         DynamicTexture t=texture(id);
         if (t == null) return;
         ContainerScreenAccessor a=(ContainerScreenAccessor)screen;
@@ -75,53 +70,29 @@ public final class GuiSkins {
         g.blit(RenderPipelines.GUI_TEXTURED,textureId(id),x,y,0f,0f,drawW,drawH,tw,th,tw,th,tint);
     }
 
-    private static String screenId(String name) {
-        return switch (name) {
-            case "InventoryScreen" -> "inventory";
-            case "CraftingScreen" -> "crafting";
-            case "GenericContainerScreen" -> "chest";
-            case "FurnaceScreen" -> "furnace";
-            case "BlastFurnaceScreen" -> "blast_furnace";
-            case "SmokerScreen" -> "smoker";
-            case "AnvilScreen" -> "anvil";
-            case "SmithingScreen" -> "smithing";
-            case "EnchantmentScreen" -> "enchanting";
-            case "BrewingStandScreen" -> "brewing";
-            case "HopperScreen" -> "hopper";
-            case "DispenserScreen" -> "dispenser";
-            case "BeaconScreen" -> "beacon";
-            case "MerchantScreen" -> "villager";
-            case "HorseInventoryScreen" -> "horse";
-            case "ShulkerBoxScreen" -> "shulker";
-            case "CartographyTableScreen" -> "cartography";
-            case "GrindstoneScreen" -> "grindstone";
-            case "LoomScreen" -> "loom";
-            case "StonecutterScreen" -> "stonecutter";
-            case "CrafterScreen" -> "crafter";
-            default -> null;
-        };
-    }
-
-    public static boolean applyToAll(String source, boolean onlyMissing) {
-        if (!hasImage(source)) return false;
-        try {
-            int[] defaults={58,100,0,0};
-            String[] keys={"opacity","scale","x","y"};
-            for (String id:IDS) {
-                if (onlyMissing && hasImage(id)) continue;
-                if (!source.equals(id)) Files.copy(path(source),path(id),StandardCopyOption.REPLACE_EXISTING);
-                for (int i=0;i<keys.length;i++)
-                    ItemLook.set("gui."+keys[i]+"."+id,ItemLook.get("gui."+keys[i]+"."+source,defaults[i]));
-                reload(id);
-            }
-            ItemLook.dirty=true;
-            return true;
-        } catch (IOException e) { e.printStackTrace(); return false; }
-    }
-
-    private static final class MinecraftAccess {
-        static net.minecraft.client.renderer.texture.TextureManager textureManager() {
-            return net.minecraft.client.Minecraft.getInstance().getTextureManager();
-        }
+    private static String screenId(AbstractContainerScreen<?> s) {
+        // instanceof, because class names are obfuscated in the real game
+        if (s instanceof InventoryScreen) return "inventory";
+        if (s instanceof CraftingScreen) return "crafting";
+        if (s instanceof ContainerScreen) return "chest";
+        if (s instanceof FurnaceScreen) return "furnace";
+        if (s instanceof BlastFurnaceScreen) return "blast_furnace";
+        if (s instanceof SmokerScreen) return "smoker";
+        if (s instanceof AnvilScreen) return "anvil";
+        if (s instanceof SmithingScreen) return "smithing";
+        if (s instanceof EnchantmentScreen) return "enchanting";
+        if (s instanceof BrewingStandScreen) return "brewing";
+        if (s instanceof HopperScreen) return "hopper";
+        if (s instanceof DispenserScreen) return "dispenser";
+        if (s instanceof BeaconScreen) return "beacon";
+        if (s instanceof MerchantScreen) return "villager";
+        if (s instanceof HorseInventoryScreen) return "horse";
+        if (s instanceof ShulkerBoxScreen) return "shulker";
+        if (s instanceof CartographyTableScreen) return "cartography";
+        if (s instanceof GrindstoneScreen) return "grindstone";
+        if (s instanceof LoomScreen) return "loom";
+        if (s instanceof StonecutterScreen) return "stonecutter";
+        if (s instanceof CrafterScreen) return "crafter";
+        return null;
     }
 }

@@ -33,7 +33,7 @@ public final class Combat {
         long now = mc.level.getGameTime();
         if (now == lastShot) return;
         lastShot = now;
-        ItemLook.play(ItemLook.SHOT);
+        ItemLook.play(Sounds.SHOT);
     }
 
     public static void damaged(LivingEntity victim, DamageSource source) {
@@ -44,7 +44,7 @@ public final class Combat {
             VICTIMS.put(victim.getId(), new Victim(victim));
         } else {
             VICTIMS.remove(victim.getId());        // somebody or something else hurt it since our arrow
-            if (source.getEntity() == p && source.getDirectEntity() == p && p.getMainHandItem().is(Items.MACE)) ItemLook.play(ItemLook.MACE);
+            if (source.getEntity() == p && source.getDirectEntity() == p && p.getMainHandItem().is(Items.MACE)) ItemLook.play(Sounds.MACE);
         }
     }
 
@@ -54,13 +54,13 @@ public final class Combat {
             Victim v = it.next();
             v.age++;
             if (v.who.isDeadOrDying()) {
-                ItemLook.play(ItemLook.KILL);
+                ItemLook.play(Sounds.KILL);
                 it.remove();
                 continue;
             }
             if (v.age >= 2 && !v.announced) {
                 v.announced = true;
-                ItemLook.play(ItemLook.HIT);
+                ItemLook.play(Sounds.HIT);
             }
             if (v.age > 100 || v.who.isRemoved()) it.remove();
         }

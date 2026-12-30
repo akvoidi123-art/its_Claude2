@@ -32,11 +32,11 @@ public class SmokeTest implements FabricClientGameTest {
             server.runCommand("summon minecraft:iron_golem 0 100 7 {NoAI:1b}");
             ctx.waitTicks(60);
             shoot(ctx);
-            check("shot and hit", ItemLook.PLAYED[ItemLook.SHOT] == 1 && ItemLook.PLAYED[ItemLook.HIT] == 1 && ItemLook.PLAYED[ItemLook.KILL] == 0);
+            check("shot and hit", ItemLook.PLAYED[Sounds.SHOT] == 1 && ItemLook.PLAYED[Sounds.HIT] == 1 && ItemLook.PLAYED[Sounds.KILL] == 0);
             server.runCommand("data merge entity @e[type=minecraft:iron_golem,limit=1] {Health:1f}");
             ctx.waitTicks(30);
             shoot(ctx);
-            check("kill instead of hit", ItemLook.PLAYED[ItemLook.KILL] == 1 && ItemLook.PLAYED[ItemLook.HIT] == 1);
+            check("kill instead of hit", ItemLook.PLAYED[Sounds.KILL] == 1 && ItemLook.PLAYED[Sounds.HIT] == 1);
             server.runCommand("kill @e[type=!player]");
             server.runCommand("item replace entity @a weapon.mainhand with minecraft:crossbow[minecraft:charged_projectiles=[{id:\"minecraft:arrow\",count:1}]]");
             ctx.waitTicks(30);
@@ -44,7 +44,7 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.waitTicks(3);
             ctx.getInput().releaseMouse(1);
             ctx.waitTicks(30);
-            check("crossbow shot", ItemLook.PLAYED[ItemLook.SHOT] == 3);
+            check("crossbow shot", ItemLook.PLAYED[Sounds.SHOT] == 3);
             server.runCommand("item replace entity @a weapon.mainhand with minecraft:mace");
             server.runCommand("summon minecraft:iron_golem 0 100 2 {NoAI:1b}");
             server.runCommand("tp @a 0 100 0 0 0");
@@ -53,29 +53,44 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.waitTicks(2);
             ctx.getInput().releaseMouse(0);
             ctx.waitTicks(20);
-            check("mace hit", ItemLook.PLAYED[ItemLook.MACE] == 1);
+            check("mace hit", ItemLook.PLAYED[Sounds.MACE] == 1);
 
             // each sound alone, with silence around it, to compare the game's output with the files
             ctx.runOnClient(mc -> mc.getSoundManager().stop());
             pause(ctx, 2000);
-            for (int cat : new int[]{ItemLook.MACE, 0, 2, ItemLook.HIT, ItemLook.SHOT}) {
+            for (int cat : new int[]{Sounds.MACE, Sounds.SWORD, Sounds.APPLE, Sounds.HIT, Sounds.SHOT}) {
                 ctx.runOnClient(mc -> ItemLook.play(cat));
                 pause(ctx, 3500);
             }
 
             ctx.getInput().resizeWindow(1600, 900);
             ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
-            ctx.setScreen(Menu::new);
-            ctx.waitTicks(40);
-            ctx.takeScreenshot("menu_swords");
-            int[][] pages = {{3, 0, 0}, {3, 3, 0}, {3, 3, 1}, {3, 3, 2}, {3, 4, 0}};
-            String[] names = {"sound_sword", "bow_shot", "bow_hit", "bow_kill", "mace"};
-            for (int i = 0; i < pages.length; i++) {
-                int[] p = pages[i];
-                ctx.runOnClient(mc -> ((Menu) mc.screen).show(p[0], p[1], p[2]));
-                ctx.waitTicks(20);
+            ctx.setScreen(PlushkiScreen::new);
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("home");
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).openEditor(0));
+            String[] names = {"swords", "tools", "apples", "food", "totems", "potions", "sounds", "effects", "gui"};
+            for (int i = 0; i < names.length; i++) {
+                int tab = i;
+                ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).showTab(tab));
+                ctx.waitTicks(15);
                 ctx.takeScreenshot(names[i]);
             }
+            // every kind of item change must build a pack the game accepts
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                for (ItemCatalog.Entry e : ItemCatalog.all()) ItemLook.set(e.colorKey(), 0xD94DD9);
+                ItemLook.applyNow = true;
+            });
+            ctx.waitTicks(200);
+            server.runCommand("item replace entity @a hotbar.0 with minecraft:diamond_sword");
+            server.runCommand("item replace entity @a hotbar.1 with minecraft:diamond_pickaxe");
+            server.runCommand("item replace entity @a hotbar.2 with minecraft:golden_apple");
+            server.runCommand("item replace entity @a hotbar.3 with minecraft:potion");
+            server.runCommand("item replace entity @a hotbar.4 with minecraft:totem_of_undying");
+            server.runCommand("item replace entity @a hotbar.5 with minecraft:bread");
+            ctx.waitTicks(40);
+            ctx.takeScreenshot("items_ingame");
         }
     }
 

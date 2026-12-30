@@ -19,7 +19,13 @@ jobs:
           sudo apt-get install -y ffmpeg
           ffmpeg -y -i itemlook/src/main/resources/assets/itemlook/res/kolokolnia.mp3 -vn -c:a libvorbis -q:a 5 itemlook/src/main/resources/assets/itemlook/res/health_alert.ogg
       - working-directory: itemlook
-        run: chmod +x gradlew && ./gradlew build --no-daemon
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew build --no-daemon 2>&1 | tee /tmp/build.log || {
+            grep -E -A3 'error:|wrong|FAILURE' /tmp/build.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error::/'
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with: { name: itemlook-jar, path: itemlook/build/libs/*.jar }
       - name: Publish to the release
@@ -31,3 +37,33 @@ jobs:
           JAR=$(ls itemlook/build/libs/itemlook-*.jar | grep -v sources | head -1)
           cp "$JAR" /tmp/itemlook-latest.jar
           gh release upload itemlook-latest /tmp/itemlook-latest.jar --clobber
+  screens:
+    if: github.ref != 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libopenal1 libgl1-mesa-dri ffmpeg >/dev/null
+      - name: Run the game and take screenshots
+        working-directory: itemlook
+        env:
+          ALSOFT_DRIVERS: "null"
+        run: |
+          ffmpeg -v error -y -i src/main/resources/assets/itemlook/res/kolokolnia.mp3 -vn -c:a libvorbis src/main/resources/assets/itemlook/res/health_alert.ogg
+          chmod +x gradlew
+          xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX" ./gradlew runClientGameTest -Psmoke --no-daemon > /tmp/game.log 2>&1 || echo failed > /tmp/failed
+      - name: Publish screenshots
+        working-directory: itemlook
+        run: |
+          mkdir /tmp/out
+          find build -name '*.png' -path '*screenshots*' -exec cp {} /tmp/out/ \;
+          grep -E 'SMOKE|Exception|ERROR|Caused by|itemlook|Plushki' /tmp/game.log | head -300 > /tmp/out/game.txt || true
+          [ -f /tmp/failed ] && echo "TEST FAILED" >> /tmp/out/game.txt && tail -80 /tmp/game.log >> /tmp/out/game.txt || true
+          cd /tmp/out
+          git init -q && git checkout -q -b plushki-screens
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screens $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" plushki-screens

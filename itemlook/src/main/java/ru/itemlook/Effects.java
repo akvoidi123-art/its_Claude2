@@ -31,7 +31,15 @@ public final class Effects {
 
  static void tick(Minecraft mc){
   var p=mc.player;
-  if(p==null){resetHealth();return;}
+  // auto respawn: after the death phrase has been shown, or after one second without a phrase
+  if(p!=null&&mc.screen instanceof DeathScreen&&wasDeathScreen&&ItemLook.get("effect.autorespawn",0)!=0
+          &&System.currentTimeMillis()-deathAt>=(deathFeatureEnabled()?DEATH_SCREEN_MS:1000L)){
+   p.respawn();
+   mc.setScreen(null);
+   resetDeath();
+   return;
+  }
+  if(p==null){resetHealth();resetDeath();return;}
   if(mc.level==null){resetHealth();resetDeath();return;}
 
   long now=System.currentTimeMillis();
