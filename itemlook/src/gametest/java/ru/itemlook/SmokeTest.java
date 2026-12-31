@@ -21,6 +21,10 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.waitTicks(40);
         ctx.takeScreenshot("menu_background");
         ItemLook.CFG.remove("menu.image.main");
+        ctx.runOnClient(mc -> {
+            try { java.nio.file.Files.delete(ImageLibrary.images().resolve("menubg.png")); }
+            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
         // the build machine draws without a video card: keep the world small so that it loads in time
         ctx.getInput().resizeWindow(640, 360);
         ctx.runOnClient(mc -> { mc.options.renderDistance().set(2); mc.options.simulationDistance().set(5); mc.options.guiScale().set(1); mc.resizeDisplay(); });
