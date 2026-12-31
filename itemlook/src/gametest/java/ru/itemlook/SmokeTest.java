@@ -9,12 +9,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
         try {
             var picture = new java.awt.image.BufferedImage(640, 360, java.awt.image.BufferedImage.TYPE_INT_RGB);
             for (int y = 0; y < 360; y++) for (int x = 0; x < 640; x++) picture.setRGB(x, y, (x * 255 / 640) << 16 | (y * 255 / 360) << 8 | 160);
             java.nio.file.Files.createDirectories(ImageLibrary.images());
             javax.imageio.ImageIO.write(picture, "png", ImageLibrary.images().resolve("menubg.png").toFile());
         } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
         ItemLook.CFG.setProperty("menu.image.main", "menubg.png");
         ctx.waitTicks(40);
         ctx.takeScreenshot("menu_background");
