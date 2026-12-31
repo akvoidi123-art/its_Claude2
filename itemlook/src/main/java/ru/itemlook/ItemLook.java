@@ -136,6 +136,7 @@ public class ItemLook implements ClientModInitializer {
             var p = mc.player;
             Effects.tick(mc);
             World.tick(mc);
+            Players.tick(mc);
             if (p == null) return;
             // one sound when something has been eaten or drunk to the end
             ItemStack use = p.getUseItem();

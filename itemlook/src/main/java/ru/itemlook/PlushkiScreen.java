@@ -49,7 +49,7 @@ public final class PlushkiScreen extends Screen {
     private Properties draft = new Properties();
     private boolean editor, positionTab, confirmClose;
     private String side = "";                      // home side panel: "", "settings", "about"
-    boolean worldPage, menuPage;              // package: the game test opens them
+    boolean worldPage, menuPage, playersPage, friendsPage;    // package: the game test opens them
     private boolean history;                    // the About panel shows the version list
     private int tab, scroll, pickerPage, guiIndex;
     private ItemCatalog.Entry selected = ItemCatalog.all().get(0);
@@ -197,7 +197,7 @@ public final class PlushkiScreen extends Screen {
         List<String> prefixes = new java.util.ArrayList<>();
         if (tab < SOUNDS) { if (selected != null) prefixes.add(selected.base() + "."); }
         else if (tab == SOUNDS) prefixes.add("sound.");
-        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); }
+        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); prefixes.add("fx."); prefixes.add("hat."); prefixes.add("ring."); prefixes.add("friend."); }
         else if (menuPage) prefixes.add("menu.");
         else { String id = GuiSkins.IDS[guiIndex]; for (String k : new String[]{"image", "color", "opacity", "scale", "x", "y"}) prefixes.add("gui." + k + "." + id); }
         for (String key : draft.stringPropertyNames())
@@ -649,7 +649,68 @@ public final class PlushkiScreen extends Screen {
         }
     }
 
+    private void cycle(GuiGraphics g, String key, String[] names, int x, int y, int w) {
+        int now = Math.floorMod(d(key, 0), names.length);
+        button(g, names[now], x, y, w, 20, false, () -> put(key, (now + 1) % names.length));
+    }
+
+    private void toggle(GuiGraphics g, String title, String key, int def, int x, int y, int w) {
+        button(g, title, x, y, w, 20, d(key, def) == 1, () -> put(key, 1 - d(key, def)));
+    }
+
+    private void playersPanel(GuiGraphics g) {
+        String[] titles = {"Фигуры у игроков рядом", "Шляпа (на тебе, вид от 3-го лица)", "Круги при прыжке", "Метки друзей"};
+        for (int i = 0; i < 4; i++) {
+            Ui.glass(g, 130, 52 + i * 54, 494, 50, 16, accent(), 0);
+            Ui.text(g, titles[i], 144, 62 + i * 54, 0xFFFFFFFF);
+        }
+        String[] shapes = {"Выкл", "Кружки", "Звёзды", "Лампочки"};
+        for (int i = 0; i < 4; i++) {
+            final int n = i;
+            button(g, shapes[i], 140 + i * 80, 76, 76, 20, d("fx.shape", 0) == i, () -> put("fx.shape", n));
+        }
+        cycle(g, "fx.color", Players.COLOR_NAMES, 462, 76, 76);
+        toggle(g, "Хвост", "fx.tail", 1, 542, 76, 74);
+        toggle(g, "Надеть", "hat.on", 0, 140, 130, 90);
+        cycle(g, "hat.color", Players.COLOR_NAMES, 236, 130, 90);
+        slider(g, "Размер", 340, 114, 270, d("hat.size", 100), 50, 160, v -> put("hat.size", v));
+        toggle(g, "У меня", "ring.self", 0, 140, 184, 90);
+        toggle(g, "У игроков", "ring.others", 0, 234, 184, 90);
+        cycle(g, "ring.shape", new String[]{"Круг", "Квадрат", "Треугольник"}, 328, 184, 100);
+        cycle(g, "ring.color", Players.COLOR_NAMES, 432, 184, 90);
+        int size = d("ring.size", 100);
+        button(g, size < 100 ? "Малый" : size > 100 ? "Большой" : "Средний", 526, 184, 90, 20, false,
+                () -> put("ring.size", size < 100 ? 100 : size > 100 ? 60 : 160));
+        cycle(g, "friend.color", Players.COLOR_NAMES, 140, 238, 90);
+        button(g, "Выбрать друзей", 236, 238, 140, 20, false, () -> friendsPage = true);
+    }
+
+    private void friendsPanel(GuiGraphics g) {
+        Ui.glass(g, 130, 52, 494, 226, 16, accent(), 0);
+        var mc = Minecraft.getInstance();
+        var chosen = new java.util.LinkedHashSet<String>();
+        for (String n : d("friend.list", "").split(",")) if (!n.isEmpty()) chosen.add(n);
+        var names = new java.util.TreeSet<>(chosen);
+        if (mc.getConnection() != null && mc.player != null)
+            for (var info : mc.getConnection().getOnlinePlayers())
+                if (!info.getProfile().name().equals(mc.player.getGameProfile().name())) names.add(info.getProfile().name());
+        if (names.isEmpty()) Ui.center(g, "Других игроков на сервере нет", 377, 150, 0xFFC9B8F0);
+        int i = 0;
+        for (String name : names) {
+            if (i == 24) break;
+            button(g, Ui.fit(name, 148), 140 + (i % 3) * 160, 62 + (i / 3) * 26, 154, 22, chosen.contains(name), () -> {
+                if (!chosen.remove(name)) chosen.add(name);
+                put("friend.list", String.join(",", chosen));
+            });
+            i++;
+        }
+        button(g, "← Назад", 140, 288, 110, 22, false, () -> friendsPage = false);
+    }
+
     private void effectsPanel(GuiGraphics g) {
+        if (friendsPage) { friendsPanel(g); return; }
+        if (!worldPage) button(g, playersPage ? "← Эффекты" : "Игроки →", 346, 288, 136, 22, false, () -> playersPage = !playersPage);
+        if (playersPage) { playersPanel(g); return; }
         button(g, worldPage ? "← Эффекты" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
         if (worldPage) {
             Ui.glass(g, 130, 52, 494, 50, 16, accent(), 0);

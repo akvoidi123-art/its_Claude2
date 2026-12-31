@@ -9,16 +9,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        // temporary: names of the drawing calls for the player effects
-        for (String name : new String[]{"net.minecraft.gizmos.Gizmos", "net.minecraft.gizmos.GizmoStyle", "net.minecraft.gizmos.GizmoProperties",
-                "net.minecraft.client.renderer.LevelRenderer", "net.minecraft.client.Minecraft"}) {
-            try {
-                Class<?> type = Class.forName(name, false, SmokeTest.class.getClassLoader());
-                for (var m : type.getDeclaredMethods())
-                    if (!name.contains("client") || m.getName().matches("(?i).*gizmo.*"))
-                        System.out.println("SMOKE API " + type.getSimpleName() + "#" + m.getName() + java.util.Arrays.stream(m.getParameterTypes()).map(Class::getSimpleName).toList() + " -> " + m.getReturnType().getSimpleName());
-            } catch (ClassNotFoundException e) { System.out.println("SMOKE API missing " + name); }
-        }
         ctx.runOnClient(mc -> {
         try {
             var picture = new java.awt.image.BufferedImage(640, 360, java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -106,6 +96,10 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.showTab(8); menu.worldPage = true; });
             ctx.waitTicks(15);
             ctx.takeScreenshot("effects_world");
+            ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.worldPage = false; menu.playersPage = true; });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("effects_players");
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).playersPage = false);
             ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.worldPage = false; menu.showTab(9); menu.menuPage = true; });
             ctx.waitTicks(15);
             ctx.takeScreenshot("gui_menus");
@@ -186,6 +180,24 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.takeScreenshot("world_night_absurd");
         ItemLook.CFG.remove("world.absurd");
         ItemLook.CFG.remove("world.time");
+        Players.testTargets = true;
+        ItemLook.CFG.setProperty("fx.shape", "2");
+        ItemLook.CFG.setProperty("friend.list", "test");
+        ItemLook.CFG.setProperty("friend.color", "5");
+        ItemLook.CFG.setProperty("fx.color", "1");
+        ctx.waitTicks(30);
+        ctx.takeScreenshot("players_stars");
+        ItemLook.CFG.setProperty("hat.on", "1");
+        ItemLook.CFG.setProperty("hat.color", "6");
+        ctx.runOnClient(mc -> {
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            Players.ring(mc.player.position());
+        });
+        ctx.waitTicks(4);
+        ctx.takeScreenshot("players_hat_ring");
+        ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        Players.testTargets = false;
+        for (String key : new String[]{"fx.shape", "friend.list", "friend.color", "fx.color", "hat.on", "hat.color"}) ItemLook.CFG.remove(key);
             ctx.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
             ctx.waitTicks(20);
             ctx.takeScreenshot("custom_inventory");
