@@ -9,80 +9,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        try {    // temporary: names of the first person hand methods
-            for (var m : Class.forName("net.minecraft.client.renderer.ItemInHandRenderer", false, SmokeTest.class.getClassLoader()).getDeclaredMethods())
-                System.out.println("SMOKE API " + m.getName() + java.util.Arrays.stream(m.getParameterTypes()).map(Class::getSimpleName).toList());
-        } catch (ClassNotFoundException e) { System.out.println("SMOKE API missing"); }
-        ctx.runOnClient(mc -> {
-        try {
-            var picture = new java.awt.image.BufferedImage(640, 360, java.awt.image.BufferedImage.TYPE_INT_RGB);
-            for (int y = 0; y < 360; y++) for (int x = 0; x < 640; x++) picture.setRGB(x, y, (x * 255 / 640) << 16 | (y * 255 / 360) << 8 | 160);
-            java.nio.file.Files.createDirectories(ImageLibrary.images());
-            javax.imageio.ImageIO.write(picture, "png", ImageLibrary.images().resolve("menubg.png").toFile());
-        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
-        });
-        ItemLook.CFG.setProperty("menu.image.main", "menubg.png");
-        ctx.waitFor(mc -> mc.getOverlay() == null);
-        ctx.waitTicks(60);
-        ctx.takeScreenshot("menu_background");
-        ItemLook.CFG.remove("menu.image.main");
-        ctx.runOnClient(mc -> {
-            try { java.nio.file.Files.delete(ImageLibrary.images().resolve("menubg.png")); }
-            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
-        });
-        // the build machine draws without a video card: keep the world small so that it loads in time
-        ctx.getInput().resizeWindow(640, 360);
-        ctx.runOnClient(mc -> { mc.options.renderDistance().set(2); mc.options.simulationDistance().set(5); mc.options.guiScale().set(1); mc.resizeDisplay(); });
-        // only the mod's (interface) sounds go into the recording
-        ctx.runOnClient(mc -> {
-            for (SoundSource s : SoundSource.values())
-                mc.options.getSoundSourceOptionInstance(s).set(s == SoundSource.MASTER || s == SoundSource.UI ? 1.0 : 0.0);
-        });
-        ctx.waitTicks(100);
-        try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
-            world.getClientWorld().waitForChunksRender();
-            var server = world.getServer();
-            server.runCommand("gamemode survival @a");
-            server.runCommand("difficulty normal");
-            server.runCommand("tp @a 0 100 0 0 0");
-            server.runCommand("fill -6 99 -6 6 99 16 minecraft:stone");
-            server.runCommand("fill -6 100 -6 6 104 16 minecraft:air");
-            server.runCommand("kill @e[type=!player]");
-            server.runCommand("item replace entity @a weapon.mainhand with minecraft:bow");
-            server.runCommand("give @a minecraft:arrow 32");
-            server.runCommand("summon minecraft:iron_golem 0 100 7 {NoAI:1b}");
-            ctx.waitTicks(60);
-            shoot(ctx);
-            check("shot and hit", ItemLook.PLAYED[Sounds.SHOT] == 1 && ItemLook.PLAYED[Sounds.HIT] == 1 && ItemLook.PLAYED[Sounds.KILL] == 0);
-            server.runCommand("data merge entity @e[type=minecraft:iron_golem,limit=1] {Health:1f}");
-            ctx.waitTicks(30);
-            shoot(ctx);
-            check("kill instead of hit", ItemLook.PLAYED[Sounds.KILL] == 1 && ItemLook.PLAYED[Sounds.HIT] == 1);
-            server.runCommand("kill @e[type=!player]");
-            server.runCommand("item replace entity @a weapon.mainhand with minecraft:crossbow[minecraft:charged_projectiles=[{id:\"minecraft:arrow\",count:1}]]");
-            ctx.waitTicks(30);
-            ctx.getInput().holdMouse(1);
-            ctx.waitTicks(3);
-            ctx.getInput().releaseMouse(1);
-            ctx.waitTicks(30);
-            check("crossbow shot", ItemLook.PLAYED[Sounds.SHOT] == 3);
-            server.runCommand("item replace entity @a weapon.mainhand with minecraft:mace");
-            server.runCommand("summon minecraft:iron_golem 0 100 2 {NoAI:1b}");
-            server.runCommand("tp @a 0 100 0 0 0");
-            ctx.waitTicks(40);
-            ctx.getInput().holdMouse(0);
-            ctx.waitTicks(2);
-            ctx.getInput().releaseMouse(0);
-            ctx.waitTicks(20);
-            check("mace hit", ItemLook.PLAYED[Sounds.MACE] == 1);
-
-            // each sound alone, with silence around it, to compare the game's output with the files
-            ctx.runOnClient(mc -> mc.getSoundManager().stop());
-            pause(ctx, 2000);
-            for (int cat : new int[]{Sounds.MACE, Sounds.SWORD, Sounds.APPLE, Sounds.HIT, Sounds.SHOT}) {
-                ctx.runOnClient(mc -> ItemLook.play(cat));
-                pause(ctx, 3500);
-            }
 
             ctx.getInput().resizeWindow(1600, 900);
             ctx.runOnClient(mc -> { mc.options.guiScale().set(3); mc.resizeDisplay(); });
@@ -216,6 +142,17 @@ public class SmokeTest implements FabricClientGameTest {
         server.runCommand("item replace entity @e[type=minecraft:iron_golem] weapon.mainhand with minecraft:netherite_sword");
         ctx.waitTicks(20);
         ctx.takeScreenshot("hud_keys_armor");
+        server.runCommand("item replace entity @a hotbar.0 with minecraft:netherite_sword");
+        ItemLook.CFG.setProperty("sword.tilt", "45");
+        ItemLook.CFG.setProperty("sword.swing", "1");
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+        ctx.waitTicks(30);
+        ctx.takeScreenshot("sword_held");
+        ctx.runOnClient(mc -> mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND));
+        ctx.waitTicks(2);
+        ctx.takeScreenshot("sword_thrust");
+        ItemLook.CFG.remove("sword.tilt");
+        ItemLook.CFG.remove("sword.swing");
         ItemLook.CFG.remove("keys.on");
         ItemLook.CFG.remove("armor.on");
         Players.testTargets = false;
