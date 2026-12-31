@@ -9,6 +9,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        try {    // temporary: names of the first person hand methods
+            for (var m : Class.forName("net.minecraft.client.renderer.ItemInHandRenderer", false, SmokeTest.class.getClassLoader()).getDeclaredMethods())
+                System.out.println("SMOKE API " + m.getName() + java.util.Arrays.stream(m.getParameterTypes()).map(Class::getSimpleName).toList());
+        } catch (ClassNotFoundException e) { System.out.println("SMOKE API missing"); }
         ctx.runOnClient(mc -> {
         try {
             var picture = new java.awt.image.BufferedImage(640, 360, java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -99,6 +103,10 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.worldPage = false; menu.playersPage = true; });
             ctx.waitTicks(15);
             ctx.takeScreenshot("effects_players");
+            ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.playersPage = false; menu.hudPage = true; });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("effects_fight");
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).hudPage = false);
             ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).playersPage = false);
             ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.worldPage = false; menu.showTab(9); menu.menuPage = true; });
             ctx.waitTicks(15);
@@ -202,6 +210,14 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.waitTicks(4);
         ctx.takeScreenshot("players_hat_ring");
         ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        ItemLook.CFG.setProperty("keys.on", "1");
+        ItemLook.CFG.setProperty("armor.on", "1");
+        server.runCommand("item replace entity @e[type=minecraft:iron_golem] armor.head with minecraft:diamond_helmet");
+        server.runCommand("item replace entity @e[type=minecraft:iron_golem] weapon.mainhand with minecraft:netherite_sword");
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("hud_keys_armor");
+        ItemLook.CFG.remove("keys.on");
+        ItemLook.CFG.remove("armor.on");
         Players.testTargets = false;
         for (String key : new String[]{"fx.shape", "friend.list", "friend.color", "fx.color", "hat.on", "hat.color"}) ItemLook.CFG.remove(key);
             ctx.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));

@@ -49,7 +49,7 @@ public final class PlushkiScreen extends Screen {
     private Properties draft = new Properties();
     private boolean editor, positionTab, confirmClose;
     private String side = "";                      // home side panel: "", "settings", "about"
-    boolean worldPage, menuPage, playersPage, friendsPage;    // package: the game test opens them
+    boolean worldPage, menuPage, playersPage, friendsPage, hudPage;    // package: the game test opens them
     private boolean history;                    // the About panel shows the version list
     private int tab, scroll, pickerPage, guiIndex;
     private ItemCatalog.Entry selected = ItemCatalog.all().get(0);
@@ -197,7 +197,7 @@ public final class PlushkiScreen extends Screen {
         List<String> prefixes = new java.util.ArrayList<>();
         if (tab < SOUNDS) { if (selected != null) prefixes.add(selected.base() + "."); }
         else if (tab == SOUNDS) prefixes.add("sound.");
-        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); prefixes.add("fx."); prefixes.add("hat."); prefixes.add("ring."); prefixes.add("friend."); }
+        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); prefixes.add("fx."); prefixes.add("hat."); prefixes.add("ring."); prefixes.add("friend."); prefixes.add("keys."); prefixes.add("armor."); prefixes.add("sword."); }
         else if (menuPage) prefixes.add("menu.");
         else { String id = GuiSkins.IDS[guiIndex]; for (String k : new String[]{"image", "color", "opacity", "scale", "x", "y"}) prefixes.add("gui." + k + "." + id); }
         for (String key : draft.stringPropertyNames())
@@ -707,8 +707,31 @@ public final class PlushkiScreen extends Screen {
         button(g, "← Назад", 140, 288, 110, 22, false, () -> friendsPage = false);
     }
 
+    private void hudPanel(GuiGraphics g) {
+        String[] titles = {"Клавиши на экране", "Окно брони: кто под прицелом", "Меч в руке", "Удар мечом"};
+        for (int i = 0; i < 4; i++) {
+            Ui.glass(g, 130, 52 + i * 54, 494, 50, 16, accent(), 0);
+            Ui.text(g, titles[i], 144, 62 + i * 54, 0xFFFFFFFF);
+        }
+        toggle(g, "Показать", "keys.on", 0, 140, 76, 90);
+        slider(g, "Слева → справа", 240, 60, 180, d("keys.x", 2), 0, 100, v -> put("keys.x", v));
+        slider(g, "Сверху → вниз", 434, 60, 180, d("keys.y", 45), 0, 100, v -> put("keys.y", v));
+        toggle(g, "Показать", "armor.on", 0, 140, 130, 90);
+        slider(g, "Слева → справа", 340, 114, 130, d("armor.x", 98), 0, 100, v -> put("armor.x", v));
+        slider(g, "Сверху → вниз", 484, 114, 130, d("armor.y", 40), 0, 100, v -> put("armor.y", v));
+        slider(g, "Наклон (0 = обычный)", 240, 168, 374, d("sword.tilt", 0), -90, 90, v -> put("sword.tilt", v));
+        String[] swings = {"Обычный", "Укол вперёд", "Вниз", "Вбок", "Без движения"};
+        for (int i = 0; i < swings.length; i++) {
+            final int n = i;
+            button(g, swings[i], 140 + i * 95, 238, 91, 20, d("sword.swing", 0) == i, () -> put("sword.swing", n));
+        }
+        button(g, "← Эффекты", 488, 288, 136, 22, false, () -> hudPage = false);
+    }
+
     private void effectsPanel(GuiGraphics g) {
         if (friendsPage) { friendsPanel(g); return; }
+        if (hudPage) { hudPanel(g); return; }
+        if (!worldPage && !playersPage) button(g, "Бой →", 204, 288, 136, 22, false, () -> hudPage = true);
         if (!worldPage) button(g, playersPage ? "← Эффекты" : "Игроки →", 346, 288, 136, 22, false, () -> playersPage = !playersPage);
         if (playersPage) { playersPanel(g); return; }
         button(g, worldPage ? "← Эффекты" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
