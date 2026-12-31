@@ -636,7 +636,7 @@ public final class PlushkiScreen extends Screen {
         else Ui.center(g, "нет картинки", 540, 100, 0xFFC9B8F0);
         button(g, "Из галереи…", 466, 132, 148, 20, false, () -> openPicker("image", imageKey, () -> { }));
         String[] keys = {"opacity", "scale", "x", "y"}, names = {"Прозрачность", "Размер", "Смещение X", "Смещение Y"};
-        int[] def = {58, 100, 0, 0}, min = {0, 50, -100, -100}, max = {100, 150, 100, 100};
+        int[] def = {100, 100, 0, 0}, min = {0, 50, -100, -100}, max = {100, 150, 100, 100};
         for (int i = 0; i < 4; i++) {
             String key = "gui." + keys[i] + "." + id;
             slider(g, names[i], 466, 160 + i * 24, 148, d(key, def[i]), min[i], max[i], v -> put(key, v));

@@ -117,7 +117,7 @@ public class SmokeTest implements FabricClientGameTest {
                 }
                 ItemLook.set("sound.sword.mode", Sounds.FILE);
                 ItemLook.CFG.setProperty("sound.sword.file", "test.ogg");
-                ItemLook.CFG.setProperty("gui.image.inventory", "test.png");
+                for (String id : GuiSkins.IDS) ItemLook.CFG.setProperty("gui.image." + id, "test.png");
                 ItemLook.applyNow = true;
             });
             ctx.waitTicks(200);

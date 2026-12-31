@@ -33,6 +33,7 @@ final class PackBuilder {
             }
             sounds(assets);
             armor(assets);
+            gui(assets);
             var repo = mc.getResourcePackRepository();
             repo.reload();
             repo.addPack("file/itemlook");
@@ -99,6 +100,26 @@ final class PackBuilder {
                         + "\"humanoid_leggings\":[{\"texture\":\"minecraft:leather\"}],"
                         + "\"horse_body\":[{\"texture\":\"minecraft:leather\"}]}}");
             } catch (IOException e) { System.err.println("[Plushki Visuals] " + m[0] + ": " + e); }
+        }
+    }
+
+    /** pictures of the game windows; applied together with everything else */
+    private static void gui(Path assets) {
+        // one texture pixel per screen pixel at the current interface scale
+        int k = Math.max(1, Math.min(6, (int) Math.round((double) Minecraft.getInstance().getWindow().getGuiScale())));
+        for (int i = 0; i < GuiSkins.IDS.length; i++) {
+            String id = GuiSkins.IDS[i];
+            Path file = ImageLibrary.image(ItemLook.getString("gui.image." + id, ""));
+            if (file == null) continue;
+            try {
+                BufferedImage picture = ImageIO.read(file.toFile());    // full size, readFrames shrinks
+                if (picture == null) continue;
+                String texture = "textures/gui/container/" + GuiSkins.FILES[i] + ".png";
+                png(assets.resolve("minecraft/" + texture), GuiSkins.bake(vanillaFile(texture), picture,
+                        GuiSkins.width(id), GuiSkins.height(id), k,
+                        ItemLook.get("gui.opacity." + id, 100), ItemLook.get("gui.scale." + id, 100),
+                        ItemLook.get("gui.x." + id, 0), ItemLook.get("gui.y." + id, 0)));
+            } catch (IOException | RuntimeException e) { System.err.println("[Plushki Visuals] gui " + id + ": " + e); }
         }
     }
 

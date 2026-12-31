@@ -1,1 +1,1 @@
-{"required":true,"package":"ru.itemlook.mixin","compatibilityLevel":"JAVA_21","client":["DamageMixin","DeathScreenMixin","ContainerScreenMixin","ContainerScreenAccessor"],"injectors":{"defaultRequire":1}}
+{"required":true,"package":"ru.itemlook.mixin","compatibilityLevel":"JAVA_21","client":["DamageMixin","DeathScreenMixin"],"injectors":{"defaultRequire":1}}

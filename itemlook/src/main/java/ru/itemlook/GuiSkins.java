@@ -1,98 +1,69 @@
 package ru.itemlook;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.Map;
-import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.*;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
-import ru.itemlook.mixin.ContainerScreenAccessor;
 
-/** Blends a library picture into the vanilla container background before slots and widgets render. */
+/**
+ * Bakes a library picture into the grey panel of a vanilla window texture. The game then draws slots,
+ * arrows, items and the player model over it, as usual. No Minecraft classes here.
+ */
 public final class GuiSkins {
     public static final String[] IDS = {"inventory","crafting","chest","furnace","blast_furnace","smoker","anvil","smithing","enchanting","brewing","hopper","dispenser","beacon","villager","horse","shulker","cartography","grindstone","loom","stonecutter","crafter"};
     public static final String[] LABELS = {"Инвентарь","Верстак","Сундук","Печь","Плавильная печь","Коптильня","Наковальня","Кузнечный стол","Чары","Зельеварка","Воронка","Раздатчик","Маяк","Торговля","Лошадь","Шалкер","Картографический стол","Точило","Ткацкий станок","Камнерез","Автокрафтер"};
-    private record Loaded(String file, DynamicTexture texture) { }
-    private static final Map<String, Loaded> TEXTURES = new HashMap<>();
+    /** file names in textures/gui/container, in the order of IDS */
+    static final String[] FILES = {"inventory","crafting_table","generic_54","furnace","blast_furnace","smoker","anvil","smithing","enchanting_table","brewing_stand","hopper","dispenser","beacon","villager","horse","shulker_box","cartography_table","grindstone","loom","stonecutter","crafter"};
+    /** the grey of the vanilla panel */
+    private static final int PANEL = 0xFFC6C6C6;
+
     private GuiSkins() {}
 
-    private static Identifier textureId(String id) { return Identifier.fromNamespaceAndPath("itemlook", "gui/" + id); }
+    static int width(String id) { return id.equals("beacon") ? 230 : id.equals("villager") ? 276 : 176; }
+    static int height(String id) { return id.equals("chest") ? 222 : id.equals("beacon") ? 219 : id.equals("hopper") ? 133 : 166; }
 
-    /** NativeImage reads only PNG, so JPG and GIF (first frame) are converted here. */
-    private static DynamicTexture texture(String id) {
-        String file = ItemLook.getString("gui.image." + id, "");
-        Loaded loaded = TEXTURES.get(id);
-        if (loaded != null && loaded.file().equals(file)) return loaded.texture();
-        if (loaded != null) Minecraft.getInstance().getTextureManager().release(textureId(id));
-        TEXTURES.remove(id);
-        Path path = ImageLibrary.image(file);
-        DynamicTexture texture = null;
-        if (path != null) {
-            try {
-                var frames = Art.readFrames(path);
-                if (!frames.isEmpty()) {
-                    BufferedImage img = javax.imageio.ImageIO.read(path.toFile());
-                    if (img == null) img = frames.get(0);
-                    NativeImage n = new NativeImage(img.getWidth(), img.getHeight(), false);
-                    for (int y = 0; y < img.getHeight(); y++)
-                        for (int x = 0; x < img.getWidth(); x++) n.setPixel(x, y, img.getRGB(x, y));
-                    texture = new DynamicTexture(() -> "Plushki GUI " + id, n);
-                    Minecraft.getInstance().getTextureManager().register(textureId(id), texture);
-                }
-            } catch (IOException | RuntimeException e) { e.printStackTrace(); }
+    /** k texture pixels per interface pixel, so the picture keeps its detail */
+    static BufferedImage bake(BufferedImage window, BufferedImage picture, int width, int height, int k,
+                              int opacity, int size, int dx, int dy) {
+        int w = Math.max(1, width * size / 100), h = Math.max(1, height * size / 100);
+        int left = ((width - w) / 2 + dx) * k, top = ((height - h) / 2 + dy) * k;
+        BufferedImage fitted = cover(picture, w * k, h * k);
+        int percent = Math.max(0, Math.min(100, opacity));
+        BufferedImage out = new BufferedImage(window.getWidth() * k, window.getHeight() * k, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < out.getHeight(); y++) for (int x = 0; x < out.getWidth(); x++) {
+            int color = window.getRGB(x / k, y / k);
+            int u = x - left, v = y - top;
+            if (color == PANEL && x < width * k && y < height * k
+                    && u >= 0 && v >= 0 && u < fitted.getWidth() && v < fitted.getHeight())
+                color = mix(color, fitted.getRGB(u, v), percent);
+            out.setRGB(x, y, color);
         }
-        TEXTURES.put(id, new Loaded(file, texture));
-        return texture;
+        return out;
     }
 
-    public static void render(AbstractContainerScreen<?> screen, GuiGraphics g) {
-        String id=screenId(screen);
-        if (id == null) return;
-        DynamicTexture t=texture(id);
-        if (t == null) return;
-        ContainerScreenAccessor a=(ContainerScreenAccessor)screen;
-        int left=a.itemlook$getLeftPos(), top=a.itemlook$getTopPos();
-        int width=a.itemlook$getImageWidth(), height=a.itemlook$getImageHeight();
-        int opacity=ItemLook.get("gui.opacity."+id,58);
-        int size=ItemLook.get("gui.scale."+id,100);
-        int dx=ItemLook.get("gui.x."+id,0), dy=ItemLook.get("gui.y."+id,0);
-        int drawW=Math.max(1,width*size/100), drawH=Math.max(1,height*size/100);
-        int x=left+(width-drawW)/2+dx, y=top+(height-drawH)/2+dy;
-        int alpha=Math.max(0,Math.min(100,opacity))*255/100;
-        int tint=(alpha<<24)|0xFFFFFF;
-        int tw=t.getPixels().getWidth(), th=t.getPixels().getHeight();
-        g.blit(RenderPipelines.GUI_TEXTURED,textureId(id),x,y,0f,0f,drawW,drawH,tw,th,tw,th,tint);
+    /** the middle of the picture in the window's proportions (cropped, never stretched) */
+    private static BufferedImage cover(BufferedImage src, int w, int h) {
+        double s = Math.max((double) w / src.getWidth(), (double) h / src.getHeight());
+        int cw = Math.max(1, Math.min(src.getWidth(), (int) Math.round(w / s)));
+        int ch = Math.max(1, Math.min(src.getHeight(), (int) Math.round(h / s)));
+        BufferedImage img = src.getSubimage((src.getWidth() - cw) / 2, (src.getHeight() - ch) / 2, cw, ch);
+        // scaling down in halves keeps big photos smooth
+        while (img.getWidth() >= w * 2 && img.getHeight() >= h * 2) img = resize(img, img.getWidth() / 2, img.getHeight() / 2);
+        return resize(img, w, h);
     }
 
-    private static String screenId(AbstractContainerScreen<?> s) {
-        // instanceof, because class names are obfuscated in the real game
-        if (s instanceof InventoryScreen) return "inventory";
-        if (s instanceof CraftingScreen) return "crafting";
-        if (s instanceof ContainerScreen) return "chest";
-        if (s instanceof FurnaceScreen) return "furnace";
-        if (s instanceof BlastFurnaceScreen) return "blast_furnace";
-        if (s instanceof SmokerScreen) return "smoker";
-        if (s instanceof AnvilScreen) return "anvil";
-        if (s instanceof SmithingScreen) return "smithing";
-        if (s instanceof EnchantmentScreen) return "enchanting";
-        if (s instanceof BrewingStandScreen) return "brewing";
-        if (s instanceof HopperScreen) return "hopper";
-        if (s instanceof DispenserScreen) return "dispenser";
-        if (s instanceof BeaconScreen) return "beacon";
-        if (s instanceof MerchantScreen) return "villager";
-        if (s instanceof HorseInventoryScreen) return "horse";
-        if (s instanceof ShulkerBoxScreen) return "shulker";
-        if (s instanceof CartographyTableScreen) return "cartography";
-        if (s instanceof GrindstoneScreen) return "grindstone";
-        if (s instanceof LoomScreen) return "loom";
-        if (s instanceof StonecutterScreen) return "stonecutter";
-        if (s instanceof CrafterScreen) return "crafter";
-        return null;
+    private static BufferedImage resize(BufferedImage src, int w, int h) {
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(src, 0, 0, w, h, null);
+        g.dispose();
+        return out;
+    }
+
+    private static int mix(int under, int over, int percent) {
+        int a = (over >>> 24) * percent / 100, out = 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8)
+            out |= ((((over >> shift) & 255) * a + ((under >> shift) & 255) * (255 - a)) / 255) << shift;
+        return out;
     }
 }
