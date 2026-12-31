@@ -187,6 +187,12 @@ public class SmokeTest implements FabricClientGameTest {
         ItemLook.CFG.setProperty("fx.color", "1");
         ctx.waitTicks(30);
         ctx.takeScreenshot("players_stars");
+        ItemLook.CFG.setProperty("fx.shape", "1");
+        ItemLook.CFG.setProperty("fx.color", "3");
+        ItemLook.CFG.setProperty("world.time", "3");
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("players_spheres_night");
+        ItemLook.CFG.remove("world.time");
         ItemLook.CFG.setProperty("hat.on", "1");
         ItemLook.CFG.setProperty("hat.color", "6");
         ctx.runOnClient(mc -> {

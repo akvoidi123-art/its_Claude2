@@ -64,15 +64,26 @@ public final class Players {
             if (e.distanceToSqr(mc.player) > 48 * 48) continue;
             Vec3 feet = e.getPosition(partial);
             if (shape > 0 && e.distanceToSqr(mc.player) <= 8 * 8) {
-                int tail = ItemLook.get("fx.tail", 1) == 1 ? 6 : 1;
+                boolean tail = ItemLook.get("fx.tail", 1) == 1;
+                int color = argb("fx.color", 255) & 0xFFFFFF;
                 for (int i = 0; i < 6; i++) {
-                    for (int t = 0; t < tail; t++) {
-                        double a = turn + i * Math.PI / 3 - t * .11;
-                        Vec3 at = feet.add(Math.cos(a) * .85, e.getBbHeight() * (.5 + .35 * Math.sin(a * 1.7 + i)), Math.sin(a) * .85);
-                        float fade = 1f - (float) t / tail;
-                        spark(shape, at, camera, .09 * (.35 + .65 * fade), argb("fx.color", (int) (235 * fade * fade)));
-                        if (t == 0) spark(1, at, camera, .17, argb("fx.color", 60));    // glow
+                    Vec3 at = orbit(e, feet, turn, i);
+                    if (tail) {    // a thin line along the path just flown, fading out
+                        Vec3 from = at;
+                        for (int t = 1; t <= 18; t++) {
+                            Vec3 to = orbit(e, feet, turn - t * .05, i);
+                            float fade = 1f - (t - 1) / 18f;
+                            Gizmos.line(from, to, (int) (255 * fade) << 24 | color, 1f + 2.5f * fade);
+                            from = to;
+                        }
                     }
+                    // halo of soft discs, the figure itself and a white-hot middle
+                    Vec3 near = camera.subtract(at).normalize().scale(.004);
+                    spark(1, at, camera, .24, 30 << 24 | color);
+                    spark(1, at.add(near), camera, .17, 55 << 24 | color);
+                    spark(1, at.add(near.scale(2)), camera, .12, 110 << 24 | color);
+                    spark(shape, at.add(near.scale(3)), camera, .08, 0xFF000000 | color);
+                    spark(shape == 2 ? 2 : 1, at.add(near.scale(4)), camera, .042, 0xF0FFFFFF);
                 }
             }
             if (e instanceof Player p && friends.contains(p.getGameProfile().name()) || testTargets && !friends.isEmpty()) {
@@ -89,6 +100,11 @@ public final class Players {
 
         RINGS.removeIf(r -> time - r.born > 900);
         for (Ring r : RINGS) ringShape(r, (time - r.born) / 900f);
+    }
+
+    private static Vec3 orbit(LivingEntity e, Vec3 feet, double turn, int i) {
+        double a = turn + i * Math.PI / 3;
+        return feet.add(Math.cos(a) * .85, e.getBbHeight() * (.5 + .35 * Math.sin(a * 1.7 + i)), Math.sin(a) * .85);
     }
 
     private static void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color) {
