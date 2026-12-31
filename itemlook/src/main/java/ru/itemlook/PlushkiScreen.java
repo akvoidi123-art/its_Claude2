@@ -49,6 +49,7 @@ public final class PlushkiScreen extends Screen {
     private Properties draft = new Properties();
     private boolean editor, positionTab, confirmClose;
     private String side = "";                      // home side panel: "", "settings", "about"
+    private boolean history;                    // the About panel shows the version list
     private int tab, scroll, pickerPage, guiIndex;
     private ItemCatalog.Entry selected = ItemCatalog.all().get(0);
     private float hue, sat, val = 1;
@@ -356,7 +357,14 @@ public final class PlushkiScreen extends Screen {
             String[] about = {"Внешний вид мечей, инструментов,", "еды, тотема, зелий и брони.",
                     "Свои картинки и звуки из галереи.", "Эффекты здоровья и смерти.",
                     "Фоны окон инвентаря.", "Темы меню и игрушки.", "", "Открыть меню: правый Shift"};
-            for (int i = 0; i < about.length; i++) Ui.text(g, about[i], 338, 72 + i * 19, 0xFFE8E0FF);
+            String[] versions = {"1.7.4  Фото в окнах под клетками", "1.7.3  Исправлено стекло и заставка",
+                    "1.7.2  Анимации, темы, игрушки,", "            цвет брони, обводка зелья",
+                    "1.7.1  Меню Liquid Glass, галереи,", "            кнопка «Применить»",
+                    "1.6.0  Доработки меню", "1.1.1  Новый звук булавы",
+                    "1.1.0  Звуки лука и булавы", "1.0.1  Исправлен звук меча"};
+            String[] lines = history ? versions : about;
+            for (int i = 0; i < lines.length; i++) Ui.text(g, Ui.fit(lines[i], 280), 338, 70 + i * 19, 0xFFE8E0FF);
+            button(g, history ? "Назад" : "История версий", 338, 312, 272, 22, false, () -> history = !history);
         }
         g.pose().popMatrix();
     }
