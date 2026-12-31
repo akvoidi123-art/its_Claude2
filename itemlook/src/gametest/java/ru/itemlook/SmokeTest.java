@@ -140,6 +140,12 @@ public class SmokeTest implements FabricClientGameTest {
             server.runCommand("item replace entity @a hotbar.6 with minecraft:enchanted_golden_apple");
             ctx.waitTicks(20);
             ctx.takeScreenshot("custom_hotbar");
+        ctx.runOnClient(mc -> {
+            System.out.println("SMOKE render distance " + mc.options.getEffectiveRenderDistance());
+            mc.options.renderDistance().set(12);
+        });
+        ctx.waitTicks(100);
+        ctx.takeScreenshot("world_plain_far");
         ItemLook.CFG.setProperty("world.sky", "1");
         ctx.waitTicks(40);
         ctx.takeScreenshot("world_sky");
