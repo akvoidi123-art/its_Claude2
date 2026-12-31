@@ -37,7 +37,7 @@ public class ItemLook implements ClientModInitializer {
     private int eating = -1;
 
     static Path dir() { return Minecraft.getInstance().gameDirectory.toPath().resolve("config/itemlook"); }
-    static int get(String k, int def) { return get(CFG, k, def); }
+    public static int get(String k, int def) { return get(CFG, k, def); }
     static int get(Properties p, String k, int def) {
         try { return Integer.parseInt(p.getProperty(k, "" + def)); } catch (NumberFormatException e) { return def; }
     }
