@@ -46,7 +46,7 @@ public final class GuiSkins {
     }
 
     /** the middle of the picture in the window's proportions (cropped, never stretched) */
-    private static BufferedImage cover(BufferedImage src, int w, int h) {
+    static BufferedImage cover(BufferedImage src, int w, int h) {
         double s = Math.max((double) w / src.getWidth(), (double) h / src.getHeight());
         int cw = Math.max(1, Math.min(src.getWidth(), (int) Math.round(w / s)));
         int ch = Math.max(1, Math.min(src.getHeight(), (int) Math.round(h / s)));

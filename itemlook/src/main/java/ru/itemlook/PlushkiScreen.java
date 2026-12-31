@@ -49,7 +49,7 @@ public final class PlushkiScreen extends Screen {
     private Properties draft = new Properties();
     private boolean editor, positionTab, confirmClose;
     private String side = "";                      // home side panel: "", "settings", "about"
-    private boolean worldPage;
+    private boolean worldPage, menuPage;
     private boolean history;                    // the About panel shows the version list
     private int tab, scroll, pickerPage, guiIndex;
     private ItemCatalog.Entry selected = ItemCatalog.all().get(0);
@@ -198,6 +198,7 @@ public final class PlushkiScreen extends Screen {
         if (tab < SOUNDS) { if (selected != null) prefixes.add(selected.base() + "."); }
         else if (tab == SOUNDS) prefixes.add("sound.");
         else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); }
+        else if (menuPage) prefixes.add("menu.");
         else { String id = GuiSkins.IDS[guiIndex]; for (String k : new String[]{"image", "color", "opacity", "scale", "x", "y"}) prefixes.add("gui." + k + "." + id); }
         for (String key : draft.stringPropertyNames())
             for (String p : prefixes) if (p.endsWith(".") ? key.startsWith(p) : key.equals(p)) draft.remove(key);
@@ -462,6 +463,7 @@ public final class PlushkiScreen extends Screen {
         Anim.push(g, 562, 337, changed() && Anim.on() ? 1 + .035f * (float) Math.sin(since(opened) * 6) : 1);
         button(g, "✔  Применить", 500, 324, 122, 26, changed(), this::apply);
         button(g, "Сбросить", 406, 324, 88, 26, false, this::reset);
+        if (tab == GUI) button(g, menuPage ? "← Окна" : "Фоны меню", 302, 324, 96, 26, false, () -> menuPage = !menuPage);
         Anim.pop(g);
         g.pose().popMatrix();
     }
@@ -638,20 +640,22 @@ public final class PlushkiScreen extends Screen {
     }
 
     private void worldRow(GuiGraphics g, int y, String title, String key, String... options) {
-        Ui.glass(g, 130, y, 494, 56, 16, accent(), 0);
-        Ui.text(g, title, 144, y + 12, 0xFFFFFFFF);
+        Ui.glass(g, 130, y, 494, 50, 16, accent(), 0);
+        Ui.text(g, title, 144, y + 10, 0xFFFFFFFF);
+        int w = 472 / options.length;
         for (int i = 0; i < options.length; i++) {
             final int n = i;
-            button(g, options[i], 144 + i * 118, y + 28, 112, 22, d(key, 0) == i, () -> put(key, n));
+            button(g, options[i], 140 + i * w, y + 24, w - 6, 20, d(key, 0) == i, () -> put(key, n));
         }
     }
 
     private void effectsPanel(GuiGraphics g) {
         button(g, worldPage ? "← Эффекты" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
         if (worldPage) {
-            worldRow(g, 56, "Видно в темноте (fullbright)", "world.bright", "Выключено", "Включено");
-            worldRow(g, 118, "Время суток (только у тебя)", "world.time", "Как есть", "День", "Закат", "Ночь");
-            worldRow(g, 180, "Погода (только у тебя)", "world.weather", "Как есть", "Ясно", "Дождь", "Гроза");
+            worldRow(g, 52, "Видно в темноте (fullbright)", "world.bright", "Выключено", "Включено");
+            worldRow(g, 106, "Время суток (только у тебя)", "world.time", "Как есть", "День", "Закат", "Ночь");
+            worldRow(g, 160, "Погода (только у тебя)", "world.weather", "Как есть", "Ясно", "Дождь", "Гроза", "Снег");
+            worldRow(g, 214, "Цвет неба", "world.sky", "Как есть", "Розовое", "Фиолет", "Чёрное", "Мятное");
             return;
         }
         effectRow(g, 56, "Низкое здоровье", "Звон и картинка, когда остаётся 3,5 сердца и меньше", "effect.health", 1, "Выключено", "Включено");
@@ -659,7 +663,21 @@ public final class PlushkiScreen extends Screen {
         effectRow(g, 212, "Автовозрождение", "Возродиться без нажатия кнопки", "effect.autorespawn", 0, "Выключено", "Включено");
     }
 
+    private void menuPanel(GuiGraphics g) {
+        for (int i = 0; i < MenuBackground.KEYS.length; i++) {
+            int y = 54 + i * 50;
+            String key = "menu.image." + MenuBackground.KEYS[i];
+            Path file = ImageLibrary.image(d(key, ""));
+            Ui.glass(g, 130, y, 494, 44, 16, accent(), 0);
+            if (file != null) picture(g, fileThumb(file), 138, y + 4, 36);
+            Ui.text(g, MenuBackground.LABELS[i], 184, y + 18, 0xFFFFFFFF);
+            button(g, "Из галереи…", 386, y + 11, 130, 22, false, () -> openPicker("image", key, () -> { }));
+            button(g, "Убрать", 524, y + 11, 90, 22, false, () -> put(key, ""));
+        }
+    }
+
     private void guiPanel(GuiGraphics g) {
+        if (menuPage) { menuPanel(g); return; }
         for (int i = 0; i < GuiSkins.IDS.length; i++) {
             final int n = i;
             int x = 130 + (i % 3) * 108, y = 52 + (i / 3) * 37;

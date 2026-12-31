@@ -9,18 +9,16 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        // temporary: print the real names of the game methods the next features hook into
-        for (String name : new String[]{"net.minecraft.client.renderer.SkyRenderer", "net.minecraft.client.renderer.state.SkyRenderState",
-                "net.minecraft.world.level.biome.Biome", "net.minecraft.client.gui.screens.Screen", "net.minecraft.client.gui.screens.TitleScreen"}) {
-            try {
-                Class<?> type = Class.forName(name, false, SmokeTest.class.getClassLoader());
-                for (var m : type.getDeclaredMethods())
-                    if (m.getName().matches("(?i).*(sky|precipitation|background|panorama|extractRenderState|^render$).*"))
-                        System.out.println("SMOKE API " + type.getSimpleName() + "#" + m.getName() + java.util.Arrays.stream(m.getParameterTypes()).map(Class::getSimpleName).toList() + " -> " + m.getReturnType().getSimpleName());
-                if (name.endsWith("State"))
-                    for (var f : type.getDeclaredFields()) System.out.println("SMOKE API field " + f.getType().getSimpleName() + " " + f.getName());
-            } catch (ClassNotFoundException e) { System.out.println("SMOKE API missing " + name); }
-        }
+        try {
+            var picture = new java.awt.image.BufferedImage(640, 360, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < 360; y++) for (int x = 0; x < 640; x++) picture.setRGB(x, y, (x * 255 / 640) << 16 | (y * 255 / 360) << 8 | 160);
+            java.nio.file.Files.createDirectories(ImageLibrary.images());
+            javax.imageio.ImageIO.write(picture, "png", ImageLibrary.images().resolve("menubg.png").toFile());
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        ItemLook.CFG.setProperty("menu.image.main", "menubg.png");
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("menu_background");
+        ItemLook.CFG.remove("menu.image.main");
         // the build machine draws without a video card: keep the world small so that it loads in time
         ctx.getInput().resizeWindow(640, 360);
         ctx.runOnClient(mc -> { mc.options.renderDistance().set(2); mc.options.simulationDistance().set(5); mc.options.guiScale().set(1); mc.resizeDisplay(); });
@@ -129,6 +127,14 @@ public class SmokeTest implements FabricClientGameTest {
                 }
                 ItemLook.set("sound.sword.mode", Sounds.FILE);
                 ItemLook.CFG.setProperty("sound.sword.file", "test.ogg");
+        ItemLook.CFG.setProperty("world.sky", "1");
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("world_sky");
+        ItemLook.CFG.setProperty("world.weather", "4");
+        ctx.waitTicks(60);
+        ctx.takeScreenshot("world_snow");
+        ItemLook.CFG.remove("world.sky");
+        ItemLook.CFG.remove("world.weather");
                 for (String id : GuiSkins.IDS) ItemLook.CFG.setProperty("gui.image." + id, "test.png");
                 ItemLook.applyNow = true;
             });
