@@ -9,6 +9,18 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // temporary: print the real names of the game methods the next features hook into
+        for (String name : new String[]{"net.minecraft.client.renderer.SkyRenderer", "net.minecraft.client.renderer.state.SkyRenderState",
+                "net.minecraft.world.level.biome.Biome", "net.minecraft.client.gui.screens.Screen", "net.minecraft.client.gui.screens.TitleScreen"}) {
+            try {
+                Class<?> type = Class.forName(name, false, SmokeTest.class.getClassLoader());
+                for (var m : type.getDeclaredMethods())
+                    if (m.getName().matches("(?i).*(sky|precipitation|background|panorama|extractRenderState|^render$).*"))
+                        System.out.println("SMOKE API " + type.getSimpleName() + "#" + m.getName() + java.util.Arrays.stream(m.getParameterTypes()).map(Class::getSimpleName).toList() + " -> " + m.getReturnType().getSimpleName());
+                if (name.endsWith("State"))
+                    for (var f : type.getDeclaredFields()) System.out.println("SMOKE API field " + f.getType().getSimpleName() + " " + f.getName());
+            } catch (ClassNotFoundException e) { System.out.println("SMOKE API missing " + name); }
+        }
         // the build machine draws without a video card: keep the world small so that it loads in time
         ctx.getInput().resizeWindow(640, 360);
         ctx.runOnClient(mc -> { mc.options.renderDistance().set(2); mc.options.simulationDistance().set(5); mc.options.guiScale().set(1); mc.resizeDisplay(); });
