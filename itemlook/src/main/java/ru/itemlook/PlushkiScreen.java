@@ -49,6 +49,7 @@ public final class PlushkiScreen extends Screen {
     private Properties draft = new Properties();
     private boolean editor, positionTab, confirmClose;
     private String side = "";                      // home side panel: "", "settings", "about"
+    private boolean worldPage;
     private boolean history;                    // the About panel shows the version list
     private int tab, scroll, pickerPage, guiIndex;
     private ItemCatalog.Entry selected = ItemCatalog.all().get(0);
@@ -190,6 +191,18 @@ public final class PlushkiScreen extends Screen {
         hue = hsv[0];
         sat = hsv[1];
         val = hsv[2];
+    }
+
+    private void reset() {
+        List<String> prefixes = new java.util.ArrayList<>();
+        if (tab < SOUNDS) { if (selected != null) prefixes.add(selected.base() + "."); }
+        else if (tab == SOUNDS) prefixes.add("sound.");
+        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); }
+        else { String id = GuiSkins.IDS[guiIndex]; for (String k : new String[]{"image", "color", "opacity", "scale", "x", "y"}) prefixes.add("gui." + k + "." + id); }
+        for (String key : draft.stringPropertyNames())
+            for (String p : prefixes) if (p.endsWith(".") ? key.startsWith(p) : key.equals(p)) draft.remove(key);
+        confirmClose = false;
+        say("Сброшено. Нажми «Применить»");
     }
 
     private void apply() {
@@ -448,6 +461,7 @@ public final class PlushkiScreen extends Screen {
         Ui.text(g, hint, 26, 337, changed() ? 0xFFFFD98A : 0xFFD9CCFF);
         Anim.push(g, 562, 337, changed() && Anim.on() ? 1 + .035f * (float) Math.sin(since(opened) * 6) : 1);
         button(g, "✔  Применить", 500, 324, 122, 26, changed(), this::apply);
+        button(g, "Сбросить", 406, 324, 88, 26, false, this::reset);
         Anim.pop(g);
         g.pose().popMatrix();
     }
@@ -623,7 +637,23 @@ public final class PlushkiScreen extends Screen {
         }
     }
 
+    private void worldRow(GuiGraphics g, int y, String title, String key, String... options) {
+        Ui.glass(g, 130, y, 494, 56, 16, accent(), 0);
+        Ui.text(g, title, 144, y + 12, 0xFFFFFFFF);
+        for (int i = 0; i < options.length; i++) {
+            final int n = i;
+            button(g, options[i], 144 + i * 118, y + 28, 112, 22, d(key, 0) == i, () -> put(key, n));
+        }
+    }
+
     private void effectsPanel(GuiGraphics g) {
+        button(g, worldPage ? "← Эффекты" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
+        if (worldPage) {
+            worldRow(g, 56, "Видно в темноте (fullbright)", "world.bright", "Выключено", "Включено");
+            worldRow(g, 118, "Время суток (только у тебя)", "world.time", "Как есть", "День", "Закат", "Ночь");
+            worldRow(g, 180, "Погода (только у тебя)", "world.weather", "Как есть", "Ясно", "Дождь", "Гроза");
+            return;
+        }
         effectRow(g, 56, "Низкое здоровье", "Звон и картинка, когда остаётся 3,5 сердца и меньше", "effect.health", 1, "Выключено", "Включено");
         effectRow(g, 134, "Фраза на экране смерти", "Три секунды на чёрном экране", "effect.death", 0, "Выключено", "Обидная", "Добрая");
         effectRow(g, 212, "Автовозрождение", "Возродиться без нажатия кнопки", "effect.autorespawn", 0, "Выключено", "Включено");
@@ -649,10 +679,16 @@ public final class PlushkiScreen extends Screen {
             String key = "gui." + keys[i] + "." + id;
             slider(g, names[i], 466, 160 + i * 24, 148, d(key, def[i]), min[i], max[i], v -> put(key, v));
         }
-        button(g, "Убрать", 466, 260, 148, 20, false, () -> put(imageKey, ""));
+        button(g, "Убрать", 466, 260, 70, 20, false, () -> put(imageKey, ""));
+        String colorKey = "gui.color." + id;
+        int found = 0;
+        for (int i = 0; i < GuiSkins.COLORS.length; i++) if (GuiSkins.COLORS[i] == d(colorKey, 0xC6C6C6)) found = i;
+        int next = (found + 1) % GuiSkins.COLORS.length;
+        button(g, GuiSkins.COLOR_NAMES[found], 544, 260, 70, 20, found != 0, () -> put(colorKey, GuiSkins.COLORS[next]));
         button(g, "Поставить на все окна", 466, 284, 148, 20, false, () -> {
             for (String other : GuiSkins.IDS) {
                 put("gui.image." + other, d(imageKey, ""));
+                put("gui.color." + other, d(colorKey, 0xC6C6C6));
                 for (int i = 0; i < 4; i++) put("gui." + keys[i] + "." + other, d("gui." + keys[i] + "." + id, def[i]));
             }
             say("Фон поставлен на все окна");

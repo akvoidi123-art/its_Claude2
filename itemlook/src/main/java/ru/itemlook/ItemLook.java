@@ -135,6 +135,7 @@ public class ItemLook implements ClientModInitializer {
             if (applyNow && mc.getOverlay() == null) { applyNow = false; PackBuilder.apply(); }
             var p = mc.player;
             Effects.tick(mc);
+            World.tick(mc);
             if (p == null) return;
             // one sound when something has been eaten or drunk to the end
             ItemStack use = p.getUseItem();

@@ -16,6 +16,9 @@ public final class GuiSkins {
     /** the grey of the vanilla panel */
     private static final int PANEL = 0xFFC6C6C6;
 
+    static final int[] COLORS = {0xC6C6C6, 0xF2B8D0, 0xC9B3F5, 0xAECBFA, 0xB5E8CF, 0xF5E3A3, 0xF4B6A6, 0x8A8A99};
+    static final String[] COLOR_NAMES = {"Обычный", "Розовый", "Сирень", "Голубой", "Мятный", "Жёлтый", "Коралл", "Тёмный"};
+
     private GuiSkins() {}
 
     static int width(String id) { return id.equals("beacon") ? 230 : id.equals("villager") ? 276 : 176; }
@@ -23,18 +26,20 @@ public final class GuiSkins {
 
     /** k texture pixels per interface pixel, so the picture keeps its detail */
     static BufferedImage bake(BufferedImage window, BufferedImage picture, int width, int height, int k,
-                              int opacity, int size, int dx, int dy) {
+                              int opacity, int size, int dx, int dy, int panel) {
         int w = Math.max(1, width * size / 100), h = Math.max(1, height * size / 100);
         int left = ((width - w) / 2 + dx) * k, top = ((height - h) / 2 + dy) * k;
-        BufferedImage fitted = cover(picture, w * k, h * k);
+        BufferedImage fitted = picture == null ? null : cover(picture, w * k, h * k);
         int percent = Math.max(0, Math.min(100, opacity));
         BufferedImage out = new BufferedImage(window.getWidth() * k, window.getHeight() * k, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < out.getHeight(); y++) for (int x = 0; x < out.getWidth(); x++) {
             int color = window.getRGB(x / k, y / k);
             int u = x - left, v = y - top;
-            if (color == PANEL && x < width * k && y < height * k
-                    && u >= 0 && v >= 0 && u < fitted.getWidth() && v < fitted.getHeight())
-                color = mix(color, fitted.getRGB(u, v), percent);
+            if (color == PANEL && x < width * k && y < height * k) {
+                color = 0xFF000000 | panel;
+                if (fitted != null && u >= 0 && v >= 0 && u < fitted.getWidth() && v < fitted.getHeight())
+                    color = mix(color, fitted.getRGB(u, v), percent);
+            }
             out.setRGB(x, y, color);
         }
         return out;

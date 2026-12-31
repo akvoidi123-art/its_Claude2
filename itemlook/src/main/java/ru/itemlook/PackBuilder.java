@@ -110,15 +110,15 @@ final class PackBuilder {
         for (int i = 0; i < GuiSkins.IDS.length; i++) {
             String id = GuiSkins.IDS[i];
             Path file = ImageLibrary.image(ItemLook.getString("gui.image." + id, ""));
-            if (file == null) continue;
+            int color = ItemLook.get("gui.color." + id, 0xC6C6C6);
+            if (file == null && color == 0xC6C6C6) continue;
             try {
-                BufferedImage picture = ImageIO.read(file.toFile());    // full size, readFrames shrinks
-                if (picture == null) continue;
+                BufferedImage picture = file == null ? null : ImageIO.read(file.toFile());    // full size, readFrames shrinks
                 String texture = "textures/gui/container/" + GuiSkins.FILES[i] + ".png";
                 png(assets.resolve("minecraft/" + texture), GuiSkins.bake(vanillaFile(texture), picture,
                         GuiSkins.width(id), GuiSkins.height(id), k,
                         ItemLook.get("gui.opacity." + id, 100), ItemLook.get("gui.scale." + id, 100),
-                        ItemLook.get("gui.x." + id, 0), ItemLook.get("gui.y." + id, 0)));
+                        ItemLook.get("gui.x." + id, 0), ItemLook.get("gui.y." + id, 0), color));
             } catch (IOException | RuntimeException e) { System.err.println("[Plushki Visuals] gui " + id + ": " + e); }
         }
     }
