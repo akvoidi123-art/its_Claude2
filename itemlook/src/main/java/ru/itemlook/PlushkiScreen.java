@@ -687,7 +687,7 @@ public final class PlushkiScreen extends Screen {
 
     private void friendsPanel(GuiGraphics g) {
         Ui.glass(g, 130, 52, 494, 226, 16, accent(), 0);
-        var mc = Minecraft.getInstance();
+        var mc = minecraft;
         var chosen = new java.util.LinkedHashSet<String>();
         for (String n : d("friend.list", "").split(",")) if (!n.isEmpty()) chosen.add(n);
         var names = new java.util.TreeSet<>(chosen);
