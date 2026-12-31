@@ -129,6 +129,13 @@ public class SmokeTest implements FabricClientGameTest {
                 }
                 ItemLook.set("sound.sword.mode", Sounds.FILE);
                 ItemLook.CFG.setProperty("sound.sword.file", "test.ogg");
+                for (String id : GuiSkins.IDS) ItemLook.CFG.setProperty("gui.image." + id, "test.png");
+                ItemLook.applyNow = true;
+            });
+            ctx.waitTicks(200);
+            server.runCommand("item replace entity @a hotbar.6 with minecraft:enchanted_golden_apple");
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("custom_hotbar");
         ItemLook.CFG.setProperty("world.sky", "1");
         ctx.waitTicks(40);
         ctx.takeScreenshot("world_sky");
@@ -137,13 +144,6 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.takeScreenshot("world_snow");
         ItemLook.CFG.remove("world.sky");
         ItemLook.CFG.remove("world.weather");
-                for (String id : GuiSkins.IDS) ItemLook.CFG.setProperty("gui.image." + id, "test.png");
-                ItemLook.applyNow = true;
-            });
-            ctx.waitTicks(200);
-            server.runCommand("item replace entity @a hotbar.6 with minecraft:enchanted_golden_apple");
-            ctx.waitTicks(20);
-            ctx.takeScreenshot("custom_hotbar");
             ctx.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
             ctx.waitTicks(20);
             ctx.takeScreenshot("custom_inventory");
