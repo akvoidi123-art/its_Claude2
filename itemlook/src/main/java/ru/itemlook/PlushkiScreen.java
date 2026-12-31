@@ -49,7 +49,7 @@ public final class PlushkiScreen extends Screen {
     private Properties draft = new Properties();
     private boolean editor, positionTab, confirmClose;
     private String side = "";                      // home side panel: "", "settings", "about"
-    private boolean worldPage, menuPage;
+    boolean worldPage, menuPage;              // package: the game test opens them
     private boolean history;                    // the About panel shows the version list
     private int tab, scroll, pickerPage, guiIndex;
     private ItemCatalog.Entry selected = ItemCatalog.all().get(0);

@@ -18,7 +18,8 @@ public class SmokeTest implements FabricClientGameTest {
         } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         });
         ItemLook.CFG.setProperty("menu.image.main", "menubg.png");
-        ctx.waitTicks(40);
+        ctx.waitFor(mc -> mc.getOverlay() == null);
+        ctx.waitTicks(60);
         ctx.takeScreenshot("menu_background");
         ItemLook.CFG.remove("menu.image.main");
         ctx.runOnClient(mc -> {
@@ -92,6 +93,13 @@ public class SmokeTest implements FabricClientGameTest {
                 ctx.waitTicks(15);
                 ctx.takeScreenshot(names[i]);
             }
+            ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.showTab(8); menu.worldPage = true; });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("effects_world");
+            ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.worldPage = false; menu.showTab(9); menu.menuPage = true; });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("gui_menus");
+            ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).menuPage = false);
             // every kind of item change must build a pack the game accepts
             ctx.runOnClient(mc -> {
                 mc.setScreen(null);
@@ -154,6 +162,14 @@ public class SmokeTest implements FabricClientGameTest {
         ctx.takeScreenshot("world_snow");
         ItemLook.CFG.remove("world.sky");
         ItemLook.CFG.remove("world.weather");
+        ItemLook.CFG.setProperty("world.time", "3");
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("world_night");
+        ItemLook.CFG.setProperty("world.bright", "1");
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("world_night_bright");
+        ItemLook.CFG.remove("world.time");
+        ItemLook.CFG.remove("world.bright");
             ctx.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
             ctx.waitTicks(20);
             ctx.takeScreenshot("custom_inventory");
