@@ -9,6 +9,16 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public class SmokeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // temporary: names of the drawing calls for the player effects
+        for (String name : new String[]{"net.minecraft.gizmos.Gizmos", "net.minecraft.gizmos.GizmoStyle", "net.minecraft.gizmos.GizmoProperties",
+                "net.minecraft.client.renderer.LevelRenderer", "net.minecraft.client.Minecraft"}) {
+            try {
+                Class<?> type = Class.forName(name, false, SmokeTest.class.getClassLoader());
+                for (var m : type.getDeclaredMethods())
+                    if (!name.contains("client") || m.getName().matches("(?i).*gizmo.*"))
+                        System.out.println("SMOKE API " + type.getSimpleName() + "#" + m.getName() + java.util.Arrays.stream(m.getParameterTypes()).map(Class::getSimpleName).toList() + " -> " + m.getReturnType().getSimpleName());
+            } catch (ClassNotFoundException e) { System.out.println("SMOKE API missing " + name); }
+        }
         ctx.runOnClient(mc -> {
         try {
             var picture = new java.awt.image.BufferedImage(640, 360, java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -165,11 +175,17 @@ public class SmokeTest implements FabricClientGameTest {
         ItemLook.CFG.setProperty("world.time", "3");
         ctx.waitTicks(40);
         ctx.takeScreenshot("world_night");
-        ItemLook.CFG.setProperty("world.bright", "1");
+        ItemLook.CFG.setProperty("world.brightness", "100");
         ctx.waitTicks(40);
         ctx.takeScreenshot("world_night_bright");
         ItemLook.CFG.remove("world.time");
-        ItemLook.CFG.remove("world.bright");
+        ItemLook.CFG.remove("world.brightness");
+        ItemLook.CFG.setProperty("world.absurd", "1");
+        ItemLook.CFG.setProperty("world.time", "3");
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("world_night_absurd");
+        ItemLook.CFG.remove("world.absurd");
+        ItemLook.CFG.remove("world.time");
             ctx.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
             ctx.waitTicks(20);
             ctx.takeScreenshot("custom_inventory");

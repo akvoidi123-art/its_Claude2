@@ -652,7 +652,9 @@ public final class PlushkiScreen extends Screen {
     private void effectsPanel(GuiGraphics g) {
         button(g, worldPage ? "← Эффекты" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
         if (worldPage) {
-            worldRow(g, 52, "Видно в темноте (fullbright)", "world.bright", "Выключено", "Включено");
+            Ui.glass(g, 130, 52, 494, 50, 16, accent(), 0);
+            slider(g, "Яркость (0 = как в игре)", 144, 58, 466, d("world.brightness", 0), 0, 100, v -> put("world.brightness", v));
+            button(g, "Абсурд", 144, 82, 110, 18, d("world.absurd", 0) == 1, () -> put("world.absurd", 1 - d("world.absurd", 0)));
             worldRow(g, 106, "Время суток (только у тебя)", "world.time", "Как есть", "День", "Закат", "Ночь");
             worldRow(g, 160, "Погода (только у тебя)", "world.weather", "Как есть", "Ясно", "Дождь", "Гроза", "Снег");
             worldRow(g, 214, "Цвет неба", "world.sky", "Как есть", "Розовое", "Фиолет", "Чёрное", "Мятное");

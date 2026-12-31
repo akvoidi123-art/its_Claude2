@@ -86,6 +86,8 @@ public final class Effects {
  private static DynamicTexture death(){if(deathTexture==null)deathTexture=texture("death_aggressive.png","death_aggressive");return deathTexture;}
 
  static void renderHud(GuiGraphics g,net.minecraft.client.DeltaTracker delta){
+  // "Абсурд": the light map is already at its limit, a white veil washes the picture out further
+  if(Minecraft.getInstance().level!=null&&ItemLook.get("world.absurd",0)==1) g.fill(0,0,g.guiWidth(),g.guiHeight(),0x50FFFFFF);
   var mc=Minecraft.getInstance();
   if(mc.player==null)return;
   if(mc.screen!=null||alertAt<0)return;
