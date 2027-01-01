@@ -86,7 +86,6 @@ public final class Effects {
  private static DynamicTexture death(){if(deathTexture==null)deathTexture=texture("death_aggressive.png","death_aggressive");return deathTexture;}
 
  static void renderHud(GuiGraphics g,net.minecraft.client.DeltaTracker delta){
-  Vstavai.renderHearts(g);
   Hud.render(g);
   if(Minecraft.getInstance().screen==null)Vstavai.renderDeath(g);
   // "Абсурд": the light map is already at its limit, a white veil washes the picture out further

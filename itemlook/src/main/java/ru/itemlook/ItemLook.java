@@ -117,6 +117,8 @@ public class ItemLook implements ClientModInitializer {
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("itemlook", "main"));
         KeyMapping key = KeyBindingHelper.registerKeyBinding(
                 new KeyMapping("key.itemlook.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+        // under the hotbar and the hearts, so they stay readable
+        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("itemlook", "vstavai"), (g, delta) -> Vstavai.renderHearts(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("itemlook", "effects"), Effects::renderHud);
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
             try (var in = Files.newInputStream(dir().resolve("config.properties"))) { CFG.load(in); } catch (IOException ignored) { }
