@@ -102,6 +102,21 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.playersPage = false; menu.hudPage = true; });
             ctx.waitTicks(15);
             ctx.takeScreenshot("effects_fight");
+            ctx.runOnClient(mc -> {
+                var menu = (PlushkiScreen) mc.screen;
+                menu.hudPage = false;
+                var editor = new TextureEditor(menu);
+                mc.setScreen(editor);
+                for (int p = 4; p < 28; p++) { editor.paint(p, 31 - p); editor.paint(p, 30 - p); }
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("editor_canvas");
+            ctx.runOnClient(mc -> ((TextureEditor) mc.screen).choosing = true);
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("editor_choose");
+            ctx.runOnClient(mc -> ((TextureEditor) mc.screen).onClose());
+            ctx.runOnClient(mc -> ((TextureEditor) mc.screen).onClose());
+            ctx.waitTicks(5);
             ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).hudPage = false);
             ctx.runOnClient(mc -> ((PlushkiScreen) mc.screen).playersPage = false);
             ctx.runOnClient(mc -> { var menu = (PlushkiScreen) mc.screen; menu.worldPage = false; menu.showTab(9); menu.menuPage = true; });

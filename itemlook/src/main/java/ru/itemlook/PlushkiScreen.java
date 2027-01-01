@@ -184,6 +184,14 @@ public final class PlushkiScreen extends Screen {
         if (tab < SOUNDS) select(ItemCatalog.in(ItemCatalog.Category.values()[tab]).get(0));
     }
 
+    /** puts a drawing from the editor on an item; takes effect with "Применить" */
+    void useDrawing(ItemCatalog.Entry e, String file) {
+        put(e.textureKey(), file);
+        put(e.lookKey(), "custom");
+        put(e.key("mask"), 0);    // no sword or circle cut over an own drawing
+        say("Рисунок выбран. Нажми «Применить»");
+    }
+
     private void select(ItemCatalog.Entry e) {
         selected = e;
         int c = d(e.colorKey(), 0xFFFFFF);
@@ -463,6 +471,7 @@ public final class PlushkiScreen extends Screen {
         Anim.push(g, 562, 337, changed() && Anim.on() ? 1 + .035f * (float) Math.sin(since(opened) * 6) : 1);
         button(g, "✔  Применить", 500, 324, 122, 26, changed(), this::apply);
         button(g, "Сбросить", 406, 324, 88, 26, false, this::reset);
+        if (tab < SOUNDS) button(g, "Нарисовать", 302, 324, 96, 26, false, () -> minecraft.setScreen(new TextureEditor(this)));
         if (tab == GUI) button(g, menuPage ? "← Окна" : "Фоны меню", 302, 324, 96, 26, false, () -> menuPage = !menuPage);
         Anim.pop(g);
         g.pose().popMatrix();
@@ -499,6 +508,12 @@ public final class PlushkiScreen extends Screen {
                 hit(x, y + 4, 40, 40, () -> {
                     select(e);
                     if (!c.id().equals("custom")) { put(e.lookKey(), c.id()); return; }
+                    // a click on an own drawing takes it off again
+                    if (look.equals("custom") && d(e.textureKey(), "").startsWith("plushki_draw_")) {
+                        put(e.lookKey(), "vanilla");
+                        draft.remove(e.key("mask"));
+                        return;
+                    }
                     // first click selects an assigned picture, another click changes it
                     if (look.equals("custom") || ImageLibrary.image(d(e.textureKey(), "")) == null)
                         openPicker("image", e.textureKey(), () -> put(e.lookKey(), "custom"));
