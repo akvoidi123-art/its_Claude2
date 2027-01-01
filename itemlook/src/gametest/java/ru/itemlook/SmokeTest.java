@@ -317,14 +317,14 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.waitTicks(20);
             int[] hits = {12, 2, 2};
             for (int i = 0; i < 3; i++) {
-                server.runCommand("damage @a " + hits[i] + " minecraft:out_of_world");
+                server.runCommand("damage @p " + hits[i] + " minecraft:out_of_world");
                 pause(ctx, 1500);
                 ctx.takeScreenshot("vstavai_hearts_" + (4 - i));
             }
             server.runCommand("kill @a");
             pause(ctx, 2600);
             ctx.takeScreenshot("vstavai_eye");
-            pause(ctx, 1600);
+            pause(ctx, 900);
             ctx.takeScreenshot("vstavai_flash");
             pause(ctx, 1500);
             ctx.takeScreenshot("vstavai_after");
