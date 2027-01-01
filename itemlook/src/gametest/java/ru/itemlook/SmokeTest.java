@@ -315,6 +315,7 @@ public class SmokeTest implements FabricClientGameTest {
             server.runCommand("gamemode survival @a");
             server.runCommand("effect give @a minecraft:instant_health 1 5");
             ctx.waitTicks(20);
+            server.runCommand("gamerule minecraft:natural_health_regeneration false");
             int[] hits = {12, 2, 2};
             for (int i = 0; i < 3; i++) {
                 server.runCommand("damage @p " + hits[i] + " minecraft:out_of_world");
