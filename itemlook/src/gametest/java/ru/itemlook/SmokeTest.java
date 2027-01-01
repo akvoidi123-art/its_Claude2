@@ -310,6 +310,24 @@ public class SmokeTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
             ctx.waitTicks(40);
             ctx.takeScreenshot("armor_worn");
+            ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            server.runCommand("clear @a");
+            server.runCommand("gamemode survival @a");
+            server.runCommand("effect give @a minecraft:instant_health 1 5");
+            ctx.waitTicks(20);
+            int[] hits = {12, 2, 2};
+            for (int i = 0; i < 3; i++) {
+                server.runCommand("damage @a " + hits[i] + " minecraft:out_of_world");
+                pause(ctx, 1500);
+                ctx.takeScreenshot("vstavai_hearts_" + (4 - i));
+            }
+            server.runCommand("kill @a");
+            pause(ctx, 2600);
+            ctx.takeScreenshot("vstavai_eye");
+            pause(ctx, 1600);
+            ctx.takeScreenshot("vstavai_flash");
+            pause(ctx, 1500);
+            ctx.takeScreenshot("vstavai_after");
         }
     }
 

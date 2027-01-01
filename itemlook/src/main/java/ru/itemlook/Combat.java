@@ -39,7 +39,8 @@ public final class Combat {
     public static void damaged(LivingEntity victim, DamageSource source) {
         var mc = Minecraft.getInstance();
         var p = mc.player;
-        if (p == null || victim == p || !victim.level().isClientSide()) return;
+        if (p == null || !victim.level().isClientSide()) return;
+        if (victim == p) { Vstavai.hurt(); return; }
         if (source.getEntity() == p && source.is(DamageTypes.ARROW)) {
             VICTIMS.put(victim.getId(), new Victim(victim));
         } else {

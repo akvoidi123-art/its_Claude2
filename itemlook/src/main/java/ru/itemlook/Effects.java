@@ -33,7 +33,7 @@ public final class Effects {
   var p=mc.player;
   // auto respawn: after the death phrase has been shown, or after one second without a phrase
   if(p!=null&&mc.screen instanceof DeathScreen&&wasDeathScreen&&ItemLook.get("effect.autorespawn",0)!=0
-          &&System.currentTimeMillis()-deathAt>=(deathFeatureEnabled()?DEATH_SCREEN_MS:1000L)){
+          &&!Vstavai.dying()&&System.currentTimeMillis()-deathAt>=(deathFeatureEnabled()?DEATH_SCREEN_MS:1000L)){
    p.respawn();
    mc.setScreen(null);
    resetDeath();
@@ -48,13 +48,13 @@ public final class Effects {
    int mode=ItemLook.get("effect.death",0);
    deathLine=mode==1?AGGRESSIVE[ThreadLocalRandom.current().nextInt(AGGRESSIVE.length)]
            :mode==2?CALM[ThreadLocalRandom.current().nextInt(CALM.length)]:null;
-   deathAt=now;
+   deathAt=now+(Vstavai.on()?5000L:0L);
   }
 
   wasDeathScreen=deathScreen;
   if(deathLine!=null&&now-deathAt>=DEATH_SCREEN_MS)deathLine=null;
 
-  if(ItemLook.get("effect.health",1)==0||mc.screen!=null||p.isDeadOrDying()){resetHealth();return;}
+  if(Vstavai.on()||ItemLook.get("effect.health",1)==0||mc.screen!=null||p.isDeadOrDying()){resetHealth();return;}
   float hp=p.getHealth();
   if(hp>7f){resetHealth();return;}
   boolean crit=hp<=3f;
@@ -86,7 +86,9 @@ public final class Effects {
  private static DynamicTexture death(){if(deathTexture==null)deathTexture=texture("death_aggressive.png","death_aggressive");return deathTexture;}
 
  static void renderHud(GuiGraphics g,net.minecraft.client.DeltaTracker delta){
+  Vstavai.renderHearts(g);
   Hud.render(g);
+  if(Minecraft.getInstance().screen==null)Vstavai.renderDeath(g);
   // "Абсурд": the light map is already at its limit, a white veil washes the picture out further
   if(Minecraft.getInstance().level!=null&&ItemLook.get("world.absurd",0)==1) g.fill(0,0,g.guiWidth(),g.guiHeight(),0x50FFFFFF);
   var mc=Minecraft.getInstance();
@@ -106,13 +108,14 @@ public final class Effects {
  public static void renderDeath(GuiGraphics g){
   if(!(Minecraft.getInstance().screen instanceof DeathScreen))return;
   renderDeathOverlay(g);
+  Vstavai.renderDeath(g);
  }
 
  private static void renderDeathOverlay(GuiGraphics g){
   var mc=Minecraft.getInstance();
   if(!deathFeatureEnabled()||deathLine==null)return;
   long age=System.currentTimeMillis()-deathAt;
-  if(age>=DEATH_SCREEN_MS)return;
+  if(age<0||age>=DEATH_SCREEN_MS)return;
   int sw=mc.getWindow().getGuiScaledWidth(),sh=mc.getWindow().getGuiScaledHeight();
   // Only cover the game while an actual death message is active.
   g.fill(0,0,sw,sh,0xFF000000);

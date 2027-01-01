@@ -134,6 +134,7 @@ public class ItemLook implements ClientModInitializer {
             while (key.consumeClick()) mc.setScreen(new PlushkiScreen());
             if (applyNow && mc.getOverlay() == null) { applyNow = false; PackBuilder.apply(); }
             var p = mc.player;
+            Vstavai.tick(mc);
             Effects.tick(mc);
             World.tick(mc);
             Players.tick(mc);
