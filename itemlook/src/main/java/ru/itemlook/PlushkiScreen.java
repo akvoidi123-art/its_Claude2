@@ -34,7 +34,7 @@ public final class PlushkiScreen extends Screen {
     private static final int[] ACCENTS = {0xA85CFF, 0xFF4FCB, 0x477BFF, 0x22B8D6, 0x45C878, 0xFFB347, 0xF04D70};
     private static final int[] SWATCHES = {0xFFFFFF, 0x9B4DFF, 0xD94DD9, 0xFF4F79, 0xF23A3A, 0xFF9A42,
             0xFFE04A, 0x45C878, 0x32C7D9, 0x438BFF, 0x9FC8FF, 0x555560};
-    private static final String[] TABS = {"Мечи", "Инструменты", "Яблоки", "Еда", "Тотемы", "Зелья", "Броня", "Звуки", "Эффекты", "Интерфейс"};
+    private static final String[] TABS = {"Мечи", "Инструменты", "Яблоки", "Еда", "Тотемы", "Зелья", "Броня", "Звуки", "Visuals", "Интерфейс"};
     private static final String[] TAB_ICONS = {"diamond_sword", "diamond_pickaxe", "apple", "bread", "totem_of_undying",
             "potion", "diamond_chestplate", "note_block", "nether_star", "chest"};
     private static final int SOUNDS = 7, EFFECTS = 8, GUI = 9;
@@ -557,8 +557,15 @@ public final class PlushkiScreen extends Screen {
     }
 
     private void sprite(GuiGraphics g, String name, int x, int y) {
-        g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "textures/item/" + name + ".png"),
-                x, y, 0f, 0f, 16, 16, 16, 16, 16, 16);
+        // animated textures are a vertical strip of frames: show only the first one
+        picture(g, thumb("vanilla:" + name, () -> {
+            var res = minecraft.getResourceManager().getResource(Identifier.fromNamespaceAndPath("minecraft", "textures/item/" + name + ".png"));
+            if (res.isEmpty()) return null;
+            try (var in = res.get().open()) {
+                BufferedImage img = ImageIO.read(in);
+                return img == null || img.getHeight() <= img.getWidth() ? img : img.getSubimage(0, 0, img.getWidth(), img.getWidth());
+            } catch (java.io.IOException e) { return null; }
+        }), x, y, 16);
     }
 
     /** colour and position of the selected item */
@@ -760,16 +767,16 @@ public final class PlushkiScreen extends Screen {
         slider(g, "Сила удара, %", 292, 222, 322, d("sword.power", 100), 20, 200, v -> put("sword.power", v));
         toggle(g, "Эффект «Вставай»", "vstavai.on", 1, 140, 288, 160);
         button(g, "Шприц →", 310, 288, 168, 22, false, () -> syringePage = true);
-        button(g, "← Эффекты", 488, 288, 136, 22, false, () -> hudPage = false);
+        button(g, "← Visuals", 488, 288, 136, 22, false, () -> hudPage = false);
     }
 
     private void effectsPanel(GuiGraphics g) {
         if (friendsPage) { friendsPanel(g); return; }
         if (hudPage) { hudPanel(g); return; }
         if (!worldPage && !playersPage) button(g, "Бой →", 204, 288, 136, 22, false, () -> hudPage = true);
-        if (!worldPage) button(g, playersPage ? "← Эффекты" : "Игроки →", 346, 288, 136, 22, false, () -> playersPage = !playersPage);
+        if (!worldPage) button(g, playersPage ? "← Visuals" : "Игроки →", 346, 288, 136, 22, false, () -> playersPage = !playersPage);
         if (playersPage) { playersPanel(g); return; }
-        button(g, worldPage ? "← Эффекты" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
+        button(g, worldPage ? "← Visuals" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
         if (worldPage) {
             Ui.glass(g, 130, 52, 494, 50, 16, accent(), 0);
             slider(g, "Яркость (0 = как в игре)", 144, 58, 466, d("world.brightness", 0), 0, 100, v -> put("world.brightness", v));

@@ -18,6 +18,7 @@ public final class Players {
     private record Ring(Vec3 at, long born) {}
     private static final List<Ring> RINGS = new ArrayList<>();
     private static final Set<Integer> GROUNDED = new HashSet<>();
+    private static final java.util.Map<Integer, java.util.ArrayDeque<Vec3>> PATHS = new java.util.HashMap<>();
     static boolean testTargets;    // the game test has no second player: decorate mobs instead
 
     private Players() {}
@@ -31,7 +32,16 @@ public final class Players {
     }
 
     static void tick(Minecraft mc) {
-        if (mc.level == null || mc.player == null) { RINGS.clear(); GROUNDED.clear(); return; }
+        if (mc.level == null || mc.player == null) { RINGS.clear(); GROUNDED.clear(); PATHS.clear(); return; }
+        Set<Integer> present = new HashSet<>();
+        for (Player p : mc.level.players()) {
+            present.add(p.getId());
+            var path = PATHS.computeIfAbsent(p.getId(), k -> new java.util.ArrayDeque<>());
+            if (!path.isEmpty() && path.peekFirst().distanceToSqr(p.position()) > 64) path.clear();    // teleport
+            path.addFirst(p.position());
+            while (path.size() > 16) path.removeLast();
+        }
+        PATHS.keySet().retainAll(present);
         Set<Integer> now = new HashSet<>();
         for (Player p : mc.level.players()) {
             if (p.onGround()) { now.add(p.getId()); continue; }
@@ -96,10 +106,33 @@ public final class Players {
             }
         }
 
+        if (ItemLook.get("fx.tail", 1) == 1) trails(mc, partial);
+
         if (ItemLook.get("hat.on", 0) == 1 && !mc.options.getCameraType().isFirstPerson() && !mc.player.isInvisible()) hat(mc.player, partial);
 
         RINGS.removeIf(r -> time - r.born > 900);
         for (Ring r : RINGS) ringShape(r, (time - r.born) / 900f);
+    }
+
+    /** the tail behind every visible player, the local one too, along the way just walked */
+    private static void trails(Minecraft mc, float partial) {
+        int rgb = argb("fx.color", 255) & 0xFFFFFF;
+        for (Player p : mc.level.players()) {
+            var path = PATHS.get(p.getId());
+            if (path == null || p.isInvisible() || p.distanceToSqr(mc.player) > 48 * 48) continue;
+            Vec3 from = p.getPosition(partial).add(0, .7, 0);
+            int i = 0;
+            for (Vec3 point : path) {
+                if (i++ == 0) continue;    // the newest point is ahead of the drawn body
+                Vec3 to = point.add(0, .7, 0);
+                float fade = 1f - (i - 2) / 15f;
+                if (from.distanceToSqr(to) > .0004) {
+                    Gizmos.line(from, to, (int) (70 * fade) << 24 | rgb, 3f + 9f * fade);
+                    Gizmos.line(from, to, (int) (255 * fade) << 24 | rgb, 1f + 2f * fade);
+                }
+                from = to;
+            }
+        }
     }
 
     private static Vec3 orbit(LivingEntity e, Vec3 feet, double turn, int i) {

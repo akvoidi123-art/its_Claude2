@@ -72,15 +72,25 @@ final class Hud {
         LivingEntity look = aimed(mc);
         if (look != null) { target = look; seen = now; }
         if (target == null || now - seen > 3000 || target.isRemoved() || target.isInvisible() || target.level() != mc.level) return;
-        int x = place("armor.x", 98, g.guiWidth(), 122), y = place("armor.y", 40, g.guiHeight(), 34);
-        g.fill(x, y, x + 122, y + 34, 0xA0160F2A);
+        int x = place("armor.x", 98, g.guiWidth(), 122), y = place("armor.y", 40, g.guiHeight(), 42);
+        g.fill(x, y, x + 122, y + 42, 0xA0160F2A);
         g.fill(x, y, x + 122, y + 1, 0xFF9F6BFF);
         g.drawString(mc.font, mc.font.plainSubstrByWidth(target.getName().getString(), 112), x + 5, y + 4, 0xFFFFFFFF);
         for (int i = 0; i < SLOTS.length; i++) {
             ItemStack stack = target.getItemBySlot(SLOTS[i]);
             int sx = x + 4 + i * 19;
             g.fill(sx, y + 15, sx + 17, y + 32, 0x50FFFFFF);
-            if (!stack.isEmpty()) g.renderItem(stack, sx, y + 15);    // the look only, no durability
+            if (stack.isEmpty()) continue;
+            g.renderItem(stack, sx, y + 15);
+            g.renderItemDecorations(mc.font, stack, sx, y + 15);    // durability bar and count
+            if (stack.isDamageableItem()) {
+                String left = "" + (stack.getMaxDamage() - stack.getDamageValue());
+                g.pose().pushMatrix();
+                g.pose().translate(sx + 8.5f, y + 34);
+                g.pose().scale(.6f, .6f);
+                g.drawString(mc.font, left, -mc.font.width(left) / 2, 0, 0xFFFFFFFF);
+                g.pose().popMatrix();
+            }
         }
     }
 }
