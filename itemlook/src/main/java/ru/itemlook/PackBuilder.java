@@ -201,7 +201,7 @@ final class PackBuilder {
         if (picture != null && ItemLook.getString(e.textureKey(), "").startsWith("plushki_draw_")) {
             texture(assets, "look_" + id, picture);
             write(assets.resolve("itemlook/models/item/" + id + ".json"),
-                    "{\\"parent\\":\\"minecraft:item/generated\\",\\"textures\\":{\\"layer0\\":\\"itemlook:item/look_" + id + "\\"}"
+                    "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"itemlook:item/look_" + id + "\"}"
                     + (moved ? "," + display(e, false) : "") + "}");
             write(assets.resolve("minecraft/items/" + id + ".json"),
                     "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"itemlook:item/" + id + "\"}}");
