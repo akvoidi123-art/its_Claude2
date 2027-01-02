@@ -1,1 +1,1 @@
-{"required":true,"package":"ru.itemlook.mixin","compatibilityLevel":"JAVA_21","client":["DamageMixin","DeathScreenMixin","MenuMixin","SkyMixin","SnowMixin","BrightMixin","GizmoMixin","SwordMixin","SyringeMixin"],"injectors":{"defaultRequire":1}}
+{"required":true,"package":"ru.itemlook.mixin","compatibilityLevel":"JAVA_21","client":["DamageMixin","DeathScreenMixin","DeathPacketMixin","MenuMixin","SkyMixin","SnowMixin","BrightMixin","GizmoMixin","SwordMixin","SyringeMixin"],"injectors":{"defaultRequire":1}}

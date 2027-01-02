@@ -24,7 +24,22 @@ public final class Vstavai {
     static boolean on() { return ItemLook.get("vstavai.on", 1) == 1; }
     static boolean dying() { return deathAt >= 0 && System.currentTimeMillis() - deathAt < DEATH; }
 
-    public static void hurt() { hurt = true; }
+    public static void hurt() { hurt = true; hurtAt = System.currentTimeMillis(); }
+
+    private static long hurtAt;
+    private static float lastHp = 20;
+    private static boolean lastSpectator;
+    private static net.minecraft.world.phys.Vec3 lastPos;
+
+    /** starts the death animation; also called straight from the server's packets */
+    public static void die() {
+        if (!on() || wasDead || dying()) return;
+        wasDead = true;
+        deathAt = System.currentTimeMillis();
+        flashed = false;
+        stop(wake);
+        wake = sound("wake", false);
+    }
 
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath("itemlook", path); }
     private static Identifier frame(int i) { return id("textures/vstavai/f" + (i < 10 ? "0" : "") + i + ".png"); }
@@ -45,12 +60,17 @@ public final class Vstavai {
         if (preload < 25) mc.getTextureManager().getTexture(frame(preload++));
         long now = System.currentTimeMillis();
         boolean dead = p.isDeadOrDying();
-        if (dead && !wasDead) {
-            deathAt = now;
-            flashed = false;
-            wake = sound("wake", false);
-        }
+        // servers that fake a death: right after low health or a hit you become a spectator,
+        // or are fully healed and moved away in the same tick
+        boolean danger = lastHp <= 8 || now - hurtAt < 1000;
+        boolean toSpectator = p.isSpectator() && !lastSpectator && danger;
+        boolean healedAway = lastPos != null && lastHp <= 8 && now - hurtAt < 1500
+                && p.getHealth() >= p.getMaxHealth() && p.position().distanceToSqr(lastPos) > 64;
+        if (dead || toSpectator || healedAway) die();
         wasDead = dead;
+        lastHp = p.getHealth();
+        lastSpectator = p.isSpectator();
+        lastPos = p.position();
         if (deathAt >= 0 && !flashed && now - deathAt >= FLASH) { flashed = true; sound("flash", false); }
 
         float hp = p.getHealth();
@@ -74,6 +94,10 @@ public final class Vstavai {
         level = shown = 0;
         deathAt = -1;
         wasDead = hurt = false;
+        hurtAt = 0;
+        lastHp = 20;
+        lastSpectator = false;
+        lastPos = null;
     }
 
     private static void blit(GuiGraphics g, Identifier tex, int tw, int th, float alpha) {
