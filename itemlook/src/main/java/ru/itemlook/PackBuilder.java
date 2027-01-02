@@ -130,7 +130,7 @@ final class PackBuilder {
 
     /** the picture for this item before tinting; null when the item keeps the vanilla sprite */
     private static BufferedImage art(ItemCatalog.Entry e, String look) throws IOException {
-        int mask = ItemLook.get(e.key("mask"), 1);
+        int mask = ItemLook.get(e.key("mask"), 0);
         switch (look) {
             case "art": return Art.strip(List.of(Art.res("face.png")), 128, "m_sword", true, false, false);
             case "whip": return Art.strip(List.of(Art.res("whip.png")), 128, null, false, false, false);
@@ -197,6 +197,15 @@ final class PackBuilder {
         if (tint != 0xFFFFFF) {
             texture(assets, "rim_" + id, Art.tint(vanilla(id), tint));
             bottle = "itemlook:item/rim_" + id;
+        }
+        if (picture != null && ItemLook.getString(e.textureKey(), "").startsWith("plushki_draw_")) {
+            texture(assets, "look_" + id, picture);
+            write(assets.resolve("itemlook/models/item/" + id + ".json"),
+                    "{\\"parent\\":\\"minecraft:item/generated\\",\\"textures\\":{\\"layer0\\":\\"itemlook:item/look_" + id + "\\"}"
+                    + (moved ? "," + display(e, false) : "") + "}");
+            write(assets.resolve("minecraft/items/" + id + ".json"),
+                    "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"itemlook:item/" + id + "\"}}");
+            return;
         }
         if (picture != null) {
             int w = mask.getWidth() * 4, h = mask.getHeight() * 4;

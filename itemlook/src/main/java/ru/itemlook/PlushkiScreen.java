@@ -581,7 +581,7 @@ public final class PlushkiScreen extends Screen {
             var category = e.category();
             if (category == ItemCatalog.Category.SWORDS || category == ItemCatalog.Category.APPLES
                     || category == ItemCatalog.Category.TOTEMS) {
-                int mask = d(e.key("mask"), 1);
+                int mask = d(e.key("mask"), 0);
                 boolean totem = category == ItemCatalog.Category.TOTEMS;
                 String name = mask == 0 ? "без обрезки" : totem ? (mask == 2 ? "тотем" : "круг") : "по форме";
                 button(g, "Своя картинка: " + name, 466, 240, 148, 22, false, () -> put(e.key("mask"), (mask + 1) % (totem ? 3 : 2)));
