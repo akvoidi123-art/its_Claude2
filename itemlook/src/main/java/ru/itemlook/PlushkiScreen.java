@@ -205,7 +205,7 @@ public final class PlushkiScreen extends Screen {
         List<String> prefixes = new java.util.ArrayList<>();
         if (tab < SOUNDS) { if (selected != null) prefixes.add(selected.base() + "."); }
         else if (tab == SOUNDS) prefixes.add("sound.");
-        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); prefixes.add("fx."); prefixes.add("hat."); prefixes.add("ring."); prefixes.add("friend."); prefixes.add("keys."); prefixes.add("armor."); prefixes.add("sword."); prefixes.add("vstavai."); }
+        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); prefixes.add("fx."); prefixes.add("hat."); prefixes.add("ring."); prefixes.add("friend."); prefixes.add("keys."); prefixes.add("armor."); prefixes.add("sword."); prefixes.add("vstavai."); prefixes.add("syringe."); }
         else if (menuPage) prefixes.add("menu.");
         else { String id = GuiSkins.IDS[guiIndex]; for (String k : new String[]{"image", "color", "opacity", "scale", "x", "y"}) prefixes.add("gui." + k + "." + id); }
         for (String key : draft.stringPropertyNames())
@@ -722,7 +722,27 @@ public final class PlushkiScreen extends Screen {
         button(g, "← Назад", 140, 288, 110, 22, false, () -> friendsPage = false);
     }
 
+    private boolean syringePage;
+
+    private void syringePanel(GuiGraphics g) {
+        Ui.glass(g, 130, 52, 494, 226, 16, accent(), 0);
+        Ui.text(g, "Шприц вместо питья: на какие зелья", 144, 62, 0xFFFFFFFF);
+        toggle(g, "Включён", "syringe.on", 1, 520, 58, 94);
+        var off = new java.util.LinkedHashSet<String>();
+        for (String k : draft.getProperty("syringe.off", ItemLook.getString("syringe.off", "")).split(",")) if (!k.isEmpty()) off.add(k);
+        for (int i = 0; i < Syringe.KINDS.length; i++) {
+            String kind = Syringe.KINDS[i];
+            button(g, Syringe.TITLES[i], 140 + (i % 3) * 160, 90 + (i / 3) * 30, 154, 24, !off.contains(kind), () -> {
+                if (!off.remove(kind)) off.add(kind);
+                draft.setProperty("syringe.off", String.join(",", off));
+                confirmClose = false;
+            });
+        }
+        button(g, "← Назад", 140, 288, 110, 22, false, () -> syringePage = false);
+    }
+
     private void hudPanel(GuiGraphics g) {
+        if (syringePage) { syringePanel(g); return; }
         String[] titles = {"Клавиши на экране", "Окно брони: кто под прицелом", "Меч в руке", "Удар мечом"};
         for (int i = 0; i < 4; i++) {
             Ui.glass(g, 130, 52 + i * 54, 494, 50, 16, accent(), 0);
@@ -739,6 +759,7 @@ public final class PlushkiScreen extends Screen {
                 "Круговой", "Крест-накрест", "Апперкот", "Вертушка"}, 140, 238, 140);
         slider(g, "Сила удара, %", 292, 222, 322, d("sword.power", 100), 20, 200, v -> put("sword.power", v));
         toggle(g, "Эффект «Вставай»", "vstavai.on", 1, 140, 288, 160);
+        button(g, "Шприц →", 310, 288, 168, 22, false, () -> syringePage = true);
         button(g, "← Эффекты", 488, 288, 136, 22, false, () -> hudPage = false);
     }
 
