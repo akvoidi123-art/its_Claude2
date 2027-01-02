@@ -15,7 +15,7 @@ public final class Vstavai {
     private Vstavai() { }
 
     private static final int[] FRAMES = {5, 3, 3};          // for 2, 3 and 4 hearts
-    private static final long STEP = 200, DEATH = 5000, FLASH = 4200, FADE = 600;
+    private static final long STEP = 120, DEATH = 3000, FLASH = 2520, FADE = 600;
     private static int level, shown, preload;               // level 0 = healthy, else 4, 3 or 2 hearts
     private static long since, healedAt, deathAt = -1;
     private static boolean wasDead, flashed, hurt;
@@ -119,7 +119,7 @@ public final class Vstavai {
         if (i < last) blit(g, id("textures/vstavai/h" + shown + "_" + (i + 1) + ".png"), 640, 360, alpha * (at - i));
     }
 
-    /** the death animation, 25 frames in 5 seconds with soft transitions, over everything */
+    /** the death animation, 25 frames in 3 seconds with soft transitions, over everything */
     public static void renderDeath(GuiGraphics g) {
         if (!on() || !dying()) return;
         float at = (System.currentTimeMillis() - deathAt) / (float) STEP;

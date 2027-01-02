@@ -48,7 +48,7 @@ public final class Effects {
    int mode=ItemLook.get("effect.death",0);
    deathLine=mode==1?AGGRESSIVE[ThreadLocalRandom.current().nextInt(AGGRESSIVE.length)]
            :mode==2?CALM[ThreadLocalRandom.current().nextInt(CALM.length)]:null;
-   deathAt=now+(Vstavai.on()?5000L:0L);
+   deathAt=now+(Vstavai.on()?3000L:0L);
   }
 
   wasDeathScreen=deathScreen;

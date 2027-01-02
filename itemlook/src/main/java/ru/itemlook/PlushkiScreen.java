@@ -49,7 +49,7 @@ public final class PlushkiScreen extends Screen {
     private Properties draft = new Properties();
     private boolean editor, positionTab, confirmClose;
     private String side = "";                      // home side panel: "", "settings", "about"
-    boolean worldPage, menuPage, playersPage, friendsPage, hudPage;    // package: the game test opens them
+    boolean worldPage, menuPage, playersPage, friendsPage, hudPage, hitPage;    // package: the game test opens them
     private boolean history;                    // the About panel shows the version list
     private int tab, scroll, pickerPage, guiIndex;
     private ItemCatalog.Entry selected = ItemCatalog.all().get(0);
@@ -205,7 +205,7 @@ public final class PlushkiScreen extends Screen {
         List<String> prefixes = new java.util.ArrayList<>();
         if (tab < SOUNDS) { if (selected != null) prefixes.add(selected.base() + "."); }
         else if (tab == SOUNDS) prefixes.add("sound.");
-        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); prefixes.add("fx."); prefixes.add("hat."); prefixes.add("ring."); prefixes.add("friend."); prefixes.add("keys."); prefixes.add("armor."); prefixes.add("sword."); prefixes.add("vstavai."); prefixes.add("syringe."); }
+        else if (tab == EFFECTS) { prefixes.add("effect."); prefixes.add("world."); prefixes.add("fx."); prefixes.add("hat."); prefixes.add("ring."); prefixes.add("friend."); prefixes.add("keys."); prefixes.add("armor."); prefixes.add("sword."); prefixes.add("vstavai."); prefixes.add("syringe."); prefixes.add("hit."); prefixes.add("hand."); prefixes.add("hitbox."); prefixes.add("comet."); prefixes.add("glow."); }
         else if (menuPage) prefixes.add("menu.");
         else { String id = GuiSkins.IDS[guiIndex]; for (String k : new String[]{"image", "color", "opacity", "scale", "x", "y"}) prefixes.add("gui." + k + "." + id); }
         for (String key : draft.stringPropertyNames())
@@ -579,7 +579,7 @@ public final class PlushkiScreen extends Screen {
         Ui.center(g, Ui.fit(e.title(), 156), 540, 85, 0xFFE8E0FF);
         if (positionTab) {
             String[][] rows = {{"size", "Размер"}, {"x", "Вправо / влево"}, {"y", "Вверх / вниз"}, {"z", "Ближе / дальше"}};
-            for (int i = 0; i < rows.length; i++) {
+            for (int i = 1; i < rows.length; i++) {    // size: chat or Visuals
                 String key = e.key(rows[i][0]);
                 boolean size = i == 0;
                 slider(g, rows[i][1], 466, 102 + i * 32, 148, d(key, size ? 100 : 0), size ? 50 : -100, size ? 200 : 100,
@@ -652,12 +652,12 @@ public final class PlushkiScreen extends Screen {
     }
 
     private void effectRow(GuiGraphics g, int y, String title, String note, String key, int def, String... options) {
-        Ui.glass(g, 130, y, 494, 70, 18, accent(), 0);
-        Ui.text(g, title, 144, y + 15, 0xFFFFFFFF);
-        Ui.text(g, note, 144, y + 31, 0xFFC9B8F0);
+        Ui.glass(g, 130, y, 494, 56, 16, accent(), 0);
+        Ui.text(g, title, 144, y + 10, 0xFFFFFFFF);
+        Ui.text(g, note, 320, y + 10, 0xFFC9B8F0);
         for (int i = 0; i < options.length; i++) {
             final int n = i;
-            button(g, options[i], 144 + i * 118, y + 42, 112, 22, d(key, def) == i, () -> put(key, n));
+            button(g, options[i], 144 + i * 118, y + 28, 112, 22, d(key, def) == i, () -> put(key, n));
         }
     }
 
@@ -681,30 +681,54 @@ public final class PlushkiScreen extends Screen {
     }
 
     private void playersPanel(GuiGraphics g) {
-        String[] titles = {"Фигуры у игроков рядом", "Шляпа (на тебе, вид от 3-го лица)", "Круги при прыжке", "Метки друзей"};
-        for (int i = 0; i < 4; i++) {
-            Ui.glass(g, 130, 52 + i * 54, 494, 50, 16, accent(), 0);
-            Ui.text(g, titles[i], 144, 62 + i * 54, 0xFFFFFFFF);
+        String[] titles = {"Фигуры вокруг игроков", "Хвост за игроком (цвет как у фигур)", "Шляпа (на тебе, от 3-го лица)", "Круги при прыжке", "Друзья и хитбокс"};
+        for (int i = 0; i < 5; i++) {
+            Ui.glass(g, 130, 52 + i * 46, 494, 44, 14, accent(), 0);
+            Ui.text(g, titles[i], 144, 61 + i * 46, 0xFFFFFFFF);
         }
         String[] shapes = {"Выкл", "Кружки", "Звёзды", "Лампочки"};
         for (int i = 0; i < 4; i++) {
             final int n = i;
-            button(g, shapes[i], 140 + i * 80, 76, 76, 20, d("fx.shape", 0) == i, () -> put("fx.shape", n));
+            button(g, shapes[i], 140 + i * 80, 72, 76, 20, d("fx.shape", 0) == i, () -> put("fx.shape", n));
         }
-        cycle(g, "fx.color", Players.COLOR_NAMES, 462, 76, 76);
-        toggle(g, "Хвост", "fx.tail", 1, 542, 76, 74);
-        toggle(g, "Надеть", "hat.on", 0, 140, 130, 90);
-        cycle(g, "hat.color", Players.COLOR_NAMES, 236, 130, 90);
-        slider(g, "Размер", 340, 114, 270, d("hat.size", 100), 50, 160, v -> put("hat.size", v));
-        toggle(g, "У меня", "ring.self", 0, 140, 184, 90);
-        toggle(g, "У игроков", "ring.others", 0, 234, 184, 90);
-        cycle(g, "ring.shape", new String[]{"Круг", "Квадрат", "Треугольник"}, 328, 184, 100);
-        cycle(g, "ring.color", Players.COLOR_NAMES, 432, 184, 90);
+        cycle(g, "fx.color", Players.COLOR_NAMES, 462, 72, 76);
+        toggle(g, "Хвост", "fx.tail", 1, 140, 118, 110);
+        toggle(g, "Надеть", "hat.on", 0, 140, 164, 90);
+        cycle(g, "hat.color", Players.COLOR_NAMES, 236, 164, 90);
+        slider(g, "Размер", 340, 152, 270, d("hat.size", 100), 50, 160, v -> put("hat.size", v));
+        toggle(g, "У меня", "ring.self", 0, 140, 210, 90);
+        toggle(g, "У игроков", "ring.others", 0, 234, 210, 90);
+        cycle(g, "ring.shape", new String[]{"Круг", "Квадрат", "Треугольник"}, 328, 210, 100);
+        cycle(g, "ring.color", Players.COLOR_NAMES, 432, 210, 90);
         int size = d("ring.size", 100);
-        button(g, size < 100 ? "Малый" : size > 100 ? "Большой" : "Средний", 526, 184, 90, 20, false,
+        button(g, size < 100 ? "Малый" : size > 100 ? "Большой" : "Средний", 526, 210, 90, 20, false,
                 () -> put("ring.size", size < 100 ? 100 : size > 100 ? 60 : 160));
-        cycle(g, "friend.color", Players.COLOR_NAMES, 140, 238, 90);
-        button(g, "Выбрать друзей", 236, 238, 140, 20, false, () -> friendsPage = true);
+        cycle(g, "friend.color", Players.COLOR_NAMES, 140, 256, 70);
+        button(g, "Друзья", 214, 256, 90, 20, false, () -> friendsPage = true);
+        toggle(g, "Хитбоксы", "hitbox.on", 0, 360, 256, 120);
+        cycle(g, "hitbox.color", Players.COLOR_NAMES, 486, 256, 120);
+    }
+
+    private void hitPanel(GuiGraphics g) {
+        String[] titles = {"Цвет игрока при ударе", "Частицы при ударе", "Свечение у рук при ударе", "Предметы в руках (ещё: открой чат, двойной клик)"};
+        int[] top = {52, 106, 160, 214}, height = {50, 50, 50, 68};
+        for (int i = 0; i < 4; i++) {
+            Ui.glass(g, 130, top[i], 494, height[i], 16, accent(), 0);
+            Ui.text(g, titles[i], 144, top[i] + 10, 0xFFFFFFFF);
+        }
+        slider(g, "Насколько сильно", 144, 66, 300, d("hit.red", 30), 0, 100, v -> put("hit.red", v));
+        button(g, Players.COLOR_NAMES[Math.floorMod(d("hit.color", 6), 7)], 470, 72, 140, 20, false,
+                () -> put("hit.color", (d("hit.color", 6) + 1) % 7));
+        toggle(g, "Включить", "hit.bits", 1, 140, 130, 90);
+        cycle(g, "hit.bitcolor", Players.COLOR_NAMES, 236, 130, 90);
+        slider(g, "Сколько", 340, 114, 270, d("hit.count", 14), 4, 40, v -> put("hit.count", v));
+        toggle(g, "Включить", "glow.on", 0, 140, 184, 90);
+        cycle(g, "glow.color", Players.COLOR_NAMES, 236, 184, 90);
+        slider(g, "Размер в правой", 144, 238, 230, d("hand.right.size", 100), 30, 200, v -> put("hand.right.size", v));
+        slider(g, "Размер в левой", 388, 238, 224, d("hand.left.size", 100), 30, 200, v -> put("hand.left.size", v));
+        button(g, "Вернуть на место", 144, 258, 150, 20, false, () -> {
+            for (String k : new String[]{"right.x", "right.y", "right.size", "left.x", "left.y", "left.size"}) put("hand." + k, k.endsWith("size") ? 100 : 0);
+        });
     }
 
     private void friendsPanel(GuiGraphics g) {
@@ -749,7 +773,6 @@ public final class PlushkiScreen extends Screen {
     }
 
     private void hudPanel(GuiGraphics g) {
-        if (syringePage) { syringePanel(g); return; }
         String[] titles = {"Клавиши на экране", "Окно брони: кто под прицелом", "Меч в руке", "Удар мечом"};
         for (int i = 0; i < 4; i++) {
             Ui.glass(g, 130, 52 + i * 54, 494, 50, 16, accent(), 0);
@@ -765,30 +788,40 @@ public final class PlushkiScreen extends Screen {
         cycle(g, "sword.swing", new String[]{"Обычный", "Укол вперёд", "Вниз", "Вбок", "Без движения",
                 "Круговой", "Крест-накрест", "Апперкот", "Вертушка"}, 140, 238, 140);
         slider(g, "Сила удара, %", 292, 222, 322, d("sword.power", 100), 20, 200, v -> put("sword.power", v));
-        toggle(g, "Эффект «Вставай»", "vstavai.on", 1, 140, 288, 160);
-        button(g, "Шприц →", 310, 288, 168, 22, false, () -> syringePage = true);
-        button(g, "← Visuals", 488, 288, 136, 22, false, () -> hudPage = false);
     }
 
     private void effectsPanel(GuiGraphics g) {
         if (friendsPage) { friendsPanel(g); return; }
+        if (syringePage) { syringePanel(g); return; }
+        String[] names = {"Общее", "Игроки", "Бой", "Удар", "Мир"};
+        int on = playersPage ? 1 : hudPage ? 2 : hitPage ? 3 : worldPage ? 4 : 0;
+        for (int i = 0; i < names.length; i++) {
+            final int n = i;
+            button(g, names[i], 130 + i * 99, 288, 96, 22, on == i, () -> {
+                playersPage = n == 1; hudPage = n == 2; hitPage = n == 3; worldPage = n == 4;
+            });
+        }
         if (hudPage) { hudPanel(g); return; }
-        if (!worldPage && !playersPage) button(g, "Бой →", 204, 288, 136, 22, false, () -> hudPage = true);
-        if (!worldPage) button(g, playersPage ? "← Visuals" : "Игроки →", 346, 288, 136, 22, false, () -> playersPage = !playersPage);
+        if (hitPage) { hitPanel(g); return; }
         if (playersPage) { playersPanel(g); return; }
-        button(g, worldPage ? "← Visuals" : "Мир и время →", 488, 288, 136, 22, false, () -> worldPage = !worldPage);
         if (worldPage) {
             Ui.glass(g, 130, 52, 494, 50, 16, accent(), 0);
             slider(g, "Яркость (0 = как в игре)", 144, 58, 466, d("world.brightness", 0), 0, 100, v -> put("world.brightness", v));
             button(g, "Абсурд", 144, 82, 110, 18, d("world.absurd", 0) == 1, () -> put("world.absurd", 1 - d("world.absurd", 0)));
+            toggle(g, "Кометы", "comet.on", 0, 262, 81, 100);
+            cycle(g, "comet.color", Players.COLOR_NAMES, 368, 81, 100);
             worldRow(g, 106, "Время суток (только у тебя)", "world.time", "Как есть", "День", "Закат", "Ночь");
             worldRow(g, 160, "Погода (только у тебя)", "world.weather", "Как есть", "Ясно", "Дождь", "Гроза", "Снег");
             worldRow(g, 214, "Цвет неба", "world.sky", "Как есть", "Розовое", "Фиолет", "Чёрное", "Мятное");
             return;
         }
-        effectRow(g, 56, "Низкое здоровье", "Звон и картинка, когда остаётся 3,5 сердца и меньше", "effect.health", 1, "Выключено", "Включено");
-        effectRow(g, 134, "Фраза на экране смерти", "Три секунды на чёрном экране", "effect.death", 0, "Выключено", "Обидная", "Добрая");
-        effectRow(g, 212, "Автовозрождение", "Возродиться без нажатия кнопки", "effect.autorespawn", 0, "Выключено", "Включено");
+        effectRow(g, 52, "Низкое здоровье", "Звон и картинка от 3,5 сердец", "effect.health", 1, "Выключено", "Включено");
+        effectRow(g, 110, "Фраза на экране смерти", "Три секунды на чёрном экране", "effect.death", 0, "Выключено", "Обидная", "Добрая");
+        effectRow(g, 168, "Автовозрождение", "Без нажатия кнопки", "effect.autorespawn", 0, "Выключено", "Включено");
+        Ui.glass(g, 130, 226, 494, 54, 16, accent(), 0);
+        Ui.text(g, "Анимации", 144, 236, 0xFFFFFFFF);
+        toggle(g, "Эффект «Вставай»", "vstavai.on", 1, 144, 252, 160);
+        button(g, "Шприц →", 314, 252, 168, 20, false, () -> syringePage = true);
     }
 
     private void menuPanel(GuiGraphics g) {

@@ -19,9 +19,35 @@ public final class Players {
     private static final List<Ring> RINGS = new ArrayList<>();
     private static final Set<Integer> GROUNDED = new HashSet<>();
     private static final java.util.Map<Integer, java.util.ArrayDeque<Vec3>> PATHS = new java.util.HashMap<>();
+    private record Bit(Vec3 from, Vec3 speed, double floor, long born) {}
+    private static final List<Bit> BITS = new ArrayList<>();
+    private static int tint = -1;
     static boolean testTargets;    // the game test has no second player: decorate mobs instead
 
     private Players() {}
+
+    /** our hit was confirmed by the server */
+    static void hit(LivingEntity victim) {
+        if (ItemLook.get("hit.bits", 1) != 1) return;
+        var r = java.util.concurrent.ThreadLocalRandom.current();
+        Vec3 at = victim.position().add(0, victim.getBbHeight() * .65, 0);
+        for (int i = ItemLook.get("hit.count", 14); i > 0 && BITS.size() < 200; i--)
+            BITS.add(new Bit(at, new Vec3(r.nextDouble(-2, 2), r.nextDouble(.5, 3.5), r.nextDouble(-2, 2)),
+                    victim.getY() + .03, System.currentTimeMillis()));
+    }
+
+    /** the red of a hurt creature lives in the game's small overlay picture: repaint it when settings change */
+    private static void tintOverlay(Minecraft mc) {
+        int alpha = 255 - Math.round(ItemLook.get("hit.red", 30) * 2.2f);
+        int argb = alpha << 24 | COLORS[Math.floorMod(ItemLook.get("hit.color", 6), COLORS.length)];
+        if (ItemLook.get("hit.color", 6) == 6) argb = alpha << 24 | 0xFF0000;
+        if (argb == tint) return;
+        tint = argb;
+        var texture = ((ru.itemlook.mixin.OverlayAccessor) mc.gameRenderer.overlayTexture()).itemlook$texture();
+        var pixels = texture.getPixels();
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) pixels.setPixel(x, y, argb);
+        texture.upload();
+    }
 
     static void ring(Vec3 at) { RINGS.add(new Ring(at.add(0, .03, 0), System.currentTimeMillis())); }
 
@@ -32,6 +58,7 @@ public final class Players {
     }
 
     static void tick(Minecraft mc) {
+        tintOverlay(mc);
         if (mc.level == null || mc.player == null) { RINGS.clear(); GROUNDED.clear(); PATHS.clear(); return; }
         Set<Integer> present = new HashSet<>();
         for (Player p : mc.level.players()) {
@@ -107,11 +134,56 @@ public final class Players {
         }
 
         if (ItemLook.get("fx.tail", 1) == 1) trails(mc, partial);
+        if (ItemLook.get("hitbox.on", 0) == 1) {
+            for (var entity : mc.level.entitiesForRendering())
+                if (entity instanceof LivingEntity e && e != mc.player && !e.isInvisible() && e.distanceToSqr(mc.player) < 48 * 48)
+                    Gizmos.cuboid(e.getBoundingBox().move(e.getPosition(partial).subtract(e.position())),
+                            GizmoStyle.stroke(argb("hitbox.color", 255)));
+        }
+        bits(camera, time);
+        if (ItemLook.get("comet.on", 0) == 1) comets(camera, time);
 
         if (ItemLook.get("hat.on", 0) == 1 && !mc.options.getCameraType().isFirstPerson() && !mc.player.isInvisible()) hat(mc.player, partial);
 
         RINGS.removeIf(r -> time - r.born > 900);
         for (Ring r : RINGS) ringShape(r, (time - r.born) / 900f);
+    }
+
+    private static void bits(Vec3 camera, long time) {
+        BITS.removeIf(b -> time - b.born > 1600);
+        int rgb = argb("hit.bitcolor", 255) & 0xFFFFFF;
+        for (Bit b : BITS) {
+            double t = (time - b.born) / 1000.0;
+            Vec3 at = b.from.add(b.speed.x * t * .6, b.speed.y * t - 6 * t * t, b.speed.z * t * .6);
+            if (at.y < b.floor) {    // landed: lies where it touched the ground
+                double land = (b.speed.y + Math.sqrt(b.speed.y * b.speed.y + 24 * (b.from.y - b.floor))) / 12;
+                at = new Vec3(b.from.x + b.speed.x * land * .6, b.floor, b.from.z + b.speed.z * land * .6);
+            }
+            int a = (int) (255 * Math.min(1, (1.6 - t) * 2));
+            spark(1, at, camera, .07, a / 4 << 24 | rgb);
+            spark(2, at, camera, .025, a << 24 | rgb);
+        }
+    }
+
+    /** a few comets with a glowing head and a long tail, high above */
+    private static void comets(Vec3 camera, long time) {
+        int rgb = argb("comet.color", 255) & 0xFFFFFF;
+        for (int i = 0; i < 5; i++) {
+            long period = 9000 + i * 1700, shifted = time + i * 3100;
+            float k = (shifted % period) / (float) period;
+            double a = i * 2.4 + (shifted / period) * 1.9;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a)), along = new Vec3(-out.z, -.25, out.x).normalize();
+            Vec3 head = camera.add(out.scale(55)).add(0, 28 + i * 3, 0).add(along.scale((k - .5) * 60));
+            float fade = Math.min(1, Math.min(k, 1 - k) * 6);
+            spark(1, head, camera, 1.5, (int) (40 * fade) << 24 | rgb);
+            spark(1, head, camera, .8, (int) (110 * fade) << 24 | rgb);
+            spark(2, head, camera, .4, (int) (255 * fade) << 24 | 0xFFFFFF);
+            for (int t = 0; t < 12; t++) {
+                float f = fade * (1 - t / 12f);
+                Gizmos.line(head.subtract(along.scale(t * 1.2)), head.subtract(along.scale((t + 1) * 1.2)),
+                        (int) (220 * f) << 24 | rgb, 1f + 7f * f);
+            }
+        }
     }
 
     /** the tail behind every visible player, the local one too, along the way just walked */

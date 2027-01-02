@@ -28,13 +28,13 @@ public final class Syringe {
             "night_vision", "invisibility", "leaping", "water_breathing", "slow_falling", "turtle_master", "other"};
     static final String[] TITLES = {"Лечение", "Регенерация", "Скорость", "Сила", "Огнестойкость",
             "Ночное зрение", "Невидимость", "Прыгучесть", "Подводное дыхание", "Плавное падение", "Черепашья мощь", "Остальные"};
-    private static final int PARTS = 7, FRAMES = 53, READY = 24;     // frame 24 = syringe taken out
+    private static final int PARTS = 7, FRAMES = 53, REST = 15;     // frame 15 = syringe held level
     private static final long DRAW_MS = 1600;
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath("itemlook", "textures/white.png");
 
     private static float[][] box, data;
     private static long drawStart, lastSeen, lastFrame;
-    private static float use;
+    private static float use, blend = 1;
 
     static boolean chosen(ItemStack stack) {
         if (ItemLook.get("syringe.on", 1) != 1 || !stack.is(Items.POTION)) return false;
@@ -79,7 +79,16 @@ public final class Syringe {
         } else use = Math.max(0, use - (now - lastFrame) / 250f);   // let go early: back to rest
         lastFrame = now;
         float draw = Math.min(1f, (now - drawStart) / (float) DRAW_MS);
-        float at = use > 0 ? READY + use * (FRAMES - 1 - READY) : draw * READY;
+        float eased = 1 - (1 - draw) * (1 - draw) * (1 - draw);
+        float at = use > 0 ? 27 + use * 15 : eased * REST;
+        float in = use > 0 ? Math.min(1f, use / .2f) : 0;
+        float w = in * in * (3 - 2 * in);
+        blend = use > 0 ? w : 1;
+        // breathing, a dip while taking it out, a tremble while injecting
+        float shake = use > .45f ? (float) Math.sin(now / 35.0) * .004f : 0;
+        pose.pushPose();
+        pose.translate((float) Math.sin(now / 830.0) * .006f + shake,
+                -.14f + (float) Math.sin(now / 520.0) * .01f - (1 - eased) * .3f, -.08f);
 
         var skin = player.getSkin();
         Identifier texture = skin.body().texturePath();
@@ -90,19 +99,36 @@ public final class Syringe {
         out.submitCustomGeometry(pose, arms, (p, v) -> {
             arm(p, v, at, 0, 40, 16, slim, 0, light);
             arm(p, v, at, 0, 40, 32, slim, .015f, light);     // sleeve layer
-            arm(p, v, at, 1, 32, 48, slim, 0, light);
-            arm(p, v, at, 1, 48, 48, slim, .015f, light);
         });
+        if (use > 0) {    // the other arm comes in from below, farther away
+            pose.pushPose();
+            pose.translate(-.1f, -.2f - (1 - w) * .5f, -.18f);
+            out.submitCustomGeometry(pose, arms, (p, v) -> {
+                arm(p, v, at, 1, 32, 48, slim, 0, light);
+                arm(p, v, at, 1, 48, 48, slim, .015f, light);
+            });
+            pose.popPose();
+        }
         out.submitCustomGeometry(pose, RenderTypes.entityCutoutNoCull(WHITE), (p, v) -> {
             // plunger rod, needle, barrel with the potion, plunger neck and cap
             int[] colors = {0xFFE8EEF2, 0xFFB8C2CC, liquid, 0xFFAAB4BE, 0xFFF4F6F8};
             for (int part = 2; part < PARTS; part++) solid(p, v, at, part, colors[part - 2], light);
         });
+        pose.popPose();
         return true;
     }
 
     /** corner number n of a part (bit 0 = x, 1 = y, 2 = z), placed as in the current frame */
     private static float[] corner(float at, int part, int n, float grow) {
+        float[] now = cornerAt(at, part, n, grow);
+        float mix = blend;    // the geometry is built right after submit, in the same frame
+        if (mix >= 1) return now;
+        float[] rest = cornerAt(REST, part, n, grow);
+        for (int k = 0; k < 3; k++) now[k] = rest[k] + (now[k] - rest[k]) * mix;
+        return now;
+    }
+
+    private static float[] cornerAt(float at, int part, int n, float grow) {
         float[] b = box[part];
         float x = (n & 1) == 0 ? b[0] - grow : b[3] + grow;
         float y = (n & 2) == 0 ? b[1] - grow : b[4] + grow;

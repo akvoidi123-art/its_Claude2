@@ -41,6 +41,7 @@ public final class Combat {
         var p = mc.player;
         if (p == null || !victim.level().isClientSide()) return;
         if (victim == p) { Vstavai.hurt(); return; }
+        if (source.getEntity() == p) Players.hit(victim);
         if (source.getEntity() == p && source.is(DamageTypes.ARROW)) {
             VICTIMS.put(victim.getId(), new Victim(victim));
         } else {

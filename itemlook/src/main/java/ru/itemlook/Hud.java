@@ -20,8 +20,25 @@ final class Hud {
     static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.options.hideGui) return;
+        if (ItemLook.get("glow.on", 0) == 1 && mc.options.getCameraType().isFirstPerson()) glow(g, mc);
         if (ItemLook.get("keys.on", 0) == 1) keys(g, mc);
         if (ItemLook.get("armor.on", 0) == 1) armor(g, mc);
+    }
+
+    private static void glow(GuiGraphics g, Minecraft mc) {
+        var p = mc.player;
+        float swing = (float) Math.sin(p.getAttackAnim(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)) * Math.PI);
+        float use = p.isUsingItem() ? .8f : 0;
+        int rgb = Players.COLORS[Math.floorMod(ItemLook.get("glow.color", 0), Players.COLORS.length)];
+        int size = g.guiHeight() * 3 / 4;
+        for (int side = 0; side < 2; side++) {
+            float k = side == 1 ? Math.max(swing, use) : use;
+            if (k <= .02f) continue;
+            int x = (int) (g.guiWidth() * (side == 1 ? .74 - .12 * swing : .26)) - size / 2, y = g.guiHeight() - size * 2 / 3;
+            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath("itemlook", "textures/glow.png"),
+                    x, y, 0f, 0f, size, size, 64, 64, 64, 64, (int) (170 * k) << 24 | rgb);
+        }
     }
 
     /** position setting in percent of the free screen space */
